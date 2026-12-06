@@ -75,15 +75,15 @@ Validation : les deux panneaux occupent chacun la moitié de la fenêtre, se red
 
 ## V0.1.3 — Service PubChem
 
-- [ ] Créer PubChemService ; réutiliser un HttpClient plutôt que d'en recréer un à chaque requête.
-- [ ] Encoder les noms dans l'URL avec Uri.EscapeDataString et nettoyer les espaces.
-- [ ] Résoudre les identifiants CID depuis le JSON renvoyé par PubChem.
-- [ ] Télécharger la représentation 2D PNG à partir du CID retenu.
-- [ ] Rendre les opérations asynchrones avec async/await et CancellationToken.
-- [ ] Prévoir des signatures indicatives (adaptables au code existant) :
+- [x] Créer PubChemService ; réutiliser un HttpClient plutôt que d'en recréer un à chaque requête.
+- [x] Encoder les noms dans l'URL avec Uri.EscapeDataString et nettoyer les espaces.
+- [x] Résoudre les identifiants CID depuis le JSON renvoyé par PubChem.
+- [x] Télécharger la représentation 2D PNG à partir du CID retenu.
+- [x] Rendre les opérations asynchrones avec async/await et CancellationToken.
+- [x] Prévoir les signatures du service :
   - Task<int[]> GetCompoundIdsAsync(string name, CancellationToken cancellationToken)
   - Task<byte[]> GetStructureImageAsync(int cid, CancellationToken cancellationToken)
-  - Task<Molecule> SearchMoleculeAsync(string name, CancellationToken cancellationToken)
+  - Task<Molecule?> SearchMoleculeAsync(string name, CancellationToken cancellationToken)
 
 Endpoints :
 
@@ -100,6 +100,8 @@ Documentation :
 - https://pubchem.ncbi.nlm.nih.gov/pcfe/docs/markdown/imaging-services.md
 
 Validation : le service est capable de récupérer le CID et les octets PNG d'une molécule connue ; la fenêtre ne se bloque pas.
+
+Le service renvoie `null` lorsqu'aucun CID ne correspond au nom. En cas de correspondances multiples, le résultat conserve le premier CID et expose `MatchCount` et `IsAmbiguous`. L'essai réel avec `diazepam` a récupéré le CID 3016 et un PNG 2D décodable de 300 × 300, avec la boucle WinForms active pendant les requêtes. Les essais simulés ont couvert l'encodage, les résultats multiples, le 404, la liste vide, le 503 et l'annulation des deux requêtes.
 
 ## V0.1.4 — Modèle et affichage
 
