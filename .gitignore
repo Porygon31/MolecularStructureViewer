@@ -1,0 +1,11 @@
+# Dossiers de compilation et de restauration .NET
+[Bb]in/
+[Oo]bj/
+
+# Cache Visual Studio et paramètres propres à chaque utilisateur
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
