@@ -60,14 +60,16 @@ Validation : le projet compile et démarre sous Windows sans erreur ; le code ex
 
 ## V0.1.2 — Interface graphique
 
-- [ ] Créer un TableLayoutPanel dans MainForm avec deux colonnes de 50 %.
-- [ ] Créer un UserControl MoleculeViewer réutilisable, compatible avec le designer Visual Studio.
-- [ ] Placer deux instances du contrôle côte à côte.
-- [ ] Dans chaque contrôle, afficher un titre, une PictureBox, un TextBox sous l'image, un bouton Rechercher et un Label d'état.
-- [ ] Configurer PictureBox.SizeMode = Zoom pour préserver les proportions.
-- [ ] Prévoir Dock/Anchor et une taille initiale de fenêtre d'environ 1200 × 750 ; la fenêtre doit être redimensionnable.
-- [ ] Permettre le déclenchement de la recherche avec la touche Entrée dans le champ correspondant.
-- [ ] Ajouter une StatusStrip discrète (état général et mention PubChem).
+- [x] Créer un TableLayoutPanel dans MainForm avec deux colonnes de 50 %.
+- [x] Créer un UserControl MoleculeViewer réutilisable, compatible avec le designer Visual Studio.
+- [x] Placer deux instances du contrôle côte à côte.
+- [x] Dans chaque contrôle, afficher un titre, une PictureBox, un TextBox sous l'image, un bouton Rechercher et un Label d'état.
+- [x] Configurer PictureBox.SizeMode = Zoom pour préserver les proportions.
+- [x] Prévoir Dock/Anchor et une taille initiale de fenêtre d'environ 1200 × 750 ; la fenêtre doit être redimensionnable.
+- [x] Permettre le déclenchement de la recherche avec la touche Entrée dans le champ correspondant.
+- [x] Ajouter une StatusStrip discrète (état général et mention PubChem).
+
+`MainForm` et `MoleculeViewer` ont été ouverts dans le concepteur Visual Studio. Les deux panneaux ont conservé la même largeur aux quatre tailles testées sous Windows, de 640 × 420 à 1350 × 825. Entrée et Rechercher déclenchent la même action dans le panneau concerné, avec un message local en attendant l'intégration de PubChem.
 
 Validation : les deux panneaux occupent chacun la moitié de la fenêtre, se redimensionnent correctement et peuvent être utilisés indépendamment.
 
