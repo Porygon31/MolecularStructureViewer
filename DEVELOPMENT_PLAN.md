@@ -164,12 +164,12 @@ Le SVG original est la source de référence. Seuls des Bitmaps temporaires gén
 
 ### V0.1.7.1 — Vérification de l'API et des images
 
-- [ ] Examiner le projet réel et les fonctionnalités existantes. Conserver les deux panneaux indépendants et les conventions WinForms/.NET 10.
-- [ ] Tester l'API Page Summary de Wikipédia anglophone pour les molécules de référence. Aucun recours à Wikipédia francophone ni identifiant Wikidata requis.
-- [ ] Vérifier le champ `originalimage.source` et suivre les redirections d'articles de manière contrôlée.
-- [ ] Vérifier que l'URL pointe réellement vers un SVG original de Wikimedia (et non vers une miniature PNG, un modèle 3D ou une photographie).
-- [ ] Si Page Summary ne fournit pas le SVG recherché, étudier l'API MediaWiki Action de Wikipédia EN (`prop=pageimages` et, si nécessaire, `prop=images` et `imageinfo`) pour obtenir un fichier vectoriel correspondant. Ce repli reste intégralement Wikimedia : il ne constitue pas le mode hybride de la V0.2.
-- [ ] Vérifier puis fixer une version compatible de `Svg` (SVG.NET) pour .NET 10 Windows, et réaliser un test minimal de rendu d'un SVG local.
+- [x] Examiner le projet réel et les fonctionnalités existantes. Conserver les deux panneaux indépendants et les conventions WinForms/.NET 10.
+- [x] Tester l'API Page Summary de Wikipédia anglophone pour les molécules de référence. Aucun recours à Wikipédia francophone ni identifiant Wikidata requis.
+- [x] Vérifier le champ `originalimage.source` et suivre les redirections d'articles de manière contrôlée.
+- [x] Vérifier que l'URL pointe réellement vers un SVG original de Wikimedia (et non vers une miniature PNG, un modèle 3D ou une photographie).
+- [x] Si Page Summary ne fournit pas le SVG recherché, étudier l'API MediaWiki Action de Wikipédia EN (`prop=pageimages` et, si nécessaire, `prop=images` et `imageinfo`) pour obtenir un fichier vectoriel correspondant. Ce repli reste intégralement Wikimedia : il ne constitue pas le mode hybride de la V0.2.
+- [x] Vérifier puis fixer une version compatible de `Svg` (SVG.NET) pour .NET 10 Windows, et réaliser un test minimal de rendu d'un SVG local.
 
 Exemples de requêtes :
 
@@ -181,38 +181,48 @@ GET https://en.wikipedia.org/w/api.php?action=query&titles=Diazepam&prop=pageima
 
 Ces endpoints sont des exemples à vérifier réellement. La présence de `originalimage` ne garantit ni un SVG, ni une formule topologique correcte, ni une orientation donnée.
 
+Sondage des huit titres de référence sur Wikipédia EN. Le champ `originalimage.source` renvoyait des miniatures PNG ou, pour l'aspirine, une photo JPEG. La confirmation dans l'infobox et les métadonnées `imageinfo` permet de sélectionner le fichier original, notamment `Aspirin-skeletal.svg`. Le rendu d'un SVG local a été vérifié sur Windows avec SVG.NET 3.4.8.
+
 ### V0.1.7.2 — Service Wikipédia
 
-- [ ] Créer `Services/WikipediaService.cs` ; réutiliser un HttpClient, des requêtes asynchrones HTTPS, CancellationToken, des délais d'attente et un User-Agent explicite identifiant l'application avec un moyen de contact (par exemple le lien du dépôt).
-- [ ] Rechercher par titre anglais fourni par l'utilisateur (ex. Diazepam, Caffeine, Oxazepam). Nettoyer les espaces et appliquer `Uri.EscapeDataString()` même avec les noms anglais. L'interface reste en français.
-- [ ] Gérer les titres redirigés, les homonymes, les pages de désambiguïsation, les articles absents et les images absentes. Ne pas assimiler automatiquement une page quelconque à une molécule.
-- [ ] Récupérer l'URL du fichier original, son nom, sa page de provenance et les informations de licence/auteur nécessaires à l'attribution (via `imageinfo` lorsque nécessaire).
-- [ ] Privilégier un SVG de formule topologique 2D correspondant exactement à l'identité de la molécule (sels, stéréoisomères et noms proches inclus). Utiliser le contexte de l'article, les légendes et métadonnées du fichier ; le seul suffixe .svg ou le nom du fichier ne suffit pas à garantir la justesse chimique.
-- [ ] Ne pas afficher comme structure confirmée une image dont l'identité ou la nature est incertaine. Si aucune formule topologique SVG adéquate n'est disponible, afficher un message explicite, conserver l'ancien résultat et ne pas basculer sur PubChem PNG ou RDKit.
-- [ ] Respecter les limites de requêtes et les conditions de réutilisation de Wikimedia.
+- [x] Créer `Services/WikipediaService.cs` ; réutiliser un HttpClient, des requêtes asynchrones HTTPS, CancellationToken, des délais d'attente et un User-Agent explicite identifiant l'application avec un moyen de contact (par exemple le lien du dépôt).
+- [x] Rechercher par titre anglais fourni par l'utilisateur (ex. Diazepam, Caffeine, Oxazepam). Nettoyer les espaces et appliquer `Uri.EscapeDataString()` même avec les noms anglais. L'interface reste en français.
+- [x] Gérer les titres redirigés, les homonymes, les pages de désambiguïsation, les articles absents et les images absentes. Ne pas assimiler automatiquement une page quelconque à une molécule.
+- [x] Récupérer l'URL du fichier original, son nom, sa page de provenance et les informations de licence/auteur nécessaires à l'attribution (via `imageinfo` lorsque nécessaire).
+- [x] Privilégier un SVG de formule topologique 2D correspondant exactement à l'identité de la molécule (sels, stéréoisomères et noms proches inclus). Utiliser le contexte de l'article, les légendes et métadonnées du fichier ; le seul suffixe .svg ou le nom du fichier ne suffit pas à garantir la justesse chimique.
+- [x] Ne pas afficher comme structure confirmée une image dont l'identité ou la nature est incertaine. Si aucune formule topologique SVG adéquate n'est disponible, afficher un message explicite, conserver l'ancien résultat et ne pas basculer sur PubChem PNG ou RDKit.
+- [x] Respecter les limites de requêtes et les conditions de réutilisation de Wikimedia.
 
 ### V0.1.7.3 — Modèle et validation du SVG
 
-- [ ] Adapter `Models/Molecule.cs` avec `string? SvgContent`, le titre anglais résolu et les métadonnées de provenance (URL de l'article, URL du fichier, auteur/licence/attribution si disponibles). Conserver les métadonnées existantes utiles, sans exiger un CID pour une recherche Wikipédia.
-- [ ] Retirer le stockage PNG du nouveau parcours de visualisation ; ne pas stocker de Bitmap dans le modèle de données.
-- [ ] Télécharger uniquement des SVG originaux provenant de domaines Wikimedia autorisés, y compris après redirection. Vérifier le type de contenu et la validité du document XML/SVG, pas seulement l'extension.
-- [ ] Limiter la taille des téléchargements et utiliser un traitement XML sûr (DTD/entités externes et résolution de ressources externes désactivées). Refuser les scripts, références externes, événements actifs et SVG contenant des images raster incorporées ; ne pas exécuter de contenu distant.
-- [ ] Privilégier les formules topologiques monochromes et conserver les orientations originales. Ne pas recolorer, pivoter arbitrairement, redessiner ou modifier les éléments chimiques. Signaler une représentation non conforme au style souhaité au lieu de promettre que toutes les images Wikipédia sont en noir et blanc.
-- [ ] Conserver le SVG original validé comme source exportable, ainsi que son attribution. Ne pas modifier son viewBox, ses tracés ou ses labels chimiques.
+- [x] Adapter `Models/Molecule.cs` avec `string? SvgContent`, le titre anglais résolu et les métadonnées de provenance (URL de l'article, URL du fichier, auteur/licence/attribution si disponibles). Conserver les métadonnées existantes utiles, sans exiger un CID pour une recherche Wikipédia.
+- [x] Retirer le stockage PNG du nouveau parcours de visualisation ; ne pas stocker de Bitmap dans le modèle de données.
+- [x] Télécharger uniquement des SVG originaux provenant de domaines Wikimedia autorisés, y compris après redirection. Vérifier le type de contenu et la validité du document XML/SVG, pas seulement l'extension.
+- [x] Limiter la taille des téléchargements et utiliser un traitement XML sûr. Ignorer les déclarations DTD sans développer leurs entités ni résoudre de ressources externes. Refuser les scripts, références externes, événements actifs et SVG contenant des images raster incorporées.
+- [x] Privilégier les formules topologiques monochromes et conserver les orientations originales. Ne pas recolorer, pivoter arbitrairement, redessiner ou modifier les éléments chimiques. Signaler une représentation non conforme au style souhaité au lieu de promettre que toutes les images Wikipédia sont en noir et blanc.
+- [x] Conserver le SVG original validé comme source exportable, ainsi que son attribution. Ne pas modifier son viewBox, ses tracés ou ses labels chimiques.
 
 Flux cible : nom anglais → Wikipédia EN → métadonnées/média Wikimedia → SVG original validé → affichage WinForms ou export SVG.
 
+La sélection requiert une infobox chimique et un SVG associé au titre résolu. Un nom de fichier qui identifie explicitement la formule accepte une description Wikimedia réduite au nom exact de la molécule, même si le fichier porte un suffixe de version. Le flunitrazolam et l'alprazolam ont été affichés dans les deux panneaux puis exportés avec leur attribution. La déclaration DTD de l'alprazolam est ignorée à la lecture et retirée de l'export. Les SVG en ISO-8859-1 sont exportés en UTF-8 avec la déclaration XML correspondante.
+
+Les feuilles de style internes peuvent définir des classes avec des propriétés de tracé locales. Les imports, les URL et les propriétés hors liste sont refusés. Le fichier `U-47700_fixedstructure.svg` a été affiché et exporté avec ses styles et son attribution.
+
 ### V0.1.7.4 — Affichage WinForms et export
 
-- [ ] Adapter `Controls/MoleculeViewer.cs` pour afficher le SVG via SVG.NET (`SvgDocument`) et le rasteriser uniquement en mémoire à la taille utile du contrôle.
-- [ ] Afficher sur fond blanc, préserver les proportions, la lisibilité des liaisons et des labels, et conserver l'orientation d'origine sans rotation automatique.
-- [ ] Réutiliser le SVG chargé, régénérer le Bitmap uniquement lorsque la taille utile ou le contenu change, avec une temporisation de redimensionnement d'environ 150 ms si nécessaire.
-- [ ] Libérer correctement l'ancien Bitmap et les ressources GDI+ ; prévenir les résultats obsolètes, respecter le thread UI et annuler les opérations à la fermeture.
-- [ ] Conserver la recherche indépendante des deux panneaux, les états de chargement, la touche Entrée et les messages d'erreur.
-- [ ] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
-- [ ] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Désactiver l'export sans structure valide.
-- [ ] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
-- [ ] Préserver le Designer WinForms. Une échelle chimique commune (longueur des liaisons entre dessins de sources différentes) et l'alignement automatique ne sont pas garantis par les SVG Wikipédia ; les reporter à la V0.2.
+- [x] Adapter `Controls/MoleculeViewer.cs` pour afficher le SVG via SVG.NET (`SvgDocument`) et le rasteriser uniquement en mémoire à la taille utile du contrôle.
+- [x] Afficher sur fond blanc, préserver les proportions, la lisibilité des liaisons et des labels, et conserver l'orientation d'origine sans rotation automatique.
+- [x] Réutiliser le SVG chargé, régénérer le Bitmap uniquement lorsque la taille utile ou le contenu change, avec une temporisation de redimensionnement d'environ 150 ms si nécessaire.
+- [x] Libérer correctement l'ancien Bitmap et les ressources GDI+ ; prévenir les résultats obsolètes, respecter le thread UI et annuler les opérations à la fermeture.
+- [x] Conserver la recherche indépendante des deux panneaux, les états de chargement, la touche Entrée et les messages d'erreur.
+- [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
+- [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Désactiver l'export sans structure valide.
+- [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
+- [x] Préserver le Designer WinForms. Une échelle chimique commune (longueur des liaisons entre dessins de sources différentes) et l'alignement automatique ne sont pas garantis par les SVG Wikipédia ; les reporter à la V0.2.
+
+Sous Windows, le diazépam et l'aspirine ont été affichés simultanément, puis exportés avec leur notice d'attribution. Le lorazépam a aussi été affiché et exporté. Les trois exports ont été ouverts dans Inkscape 1.4.4 et les objets vectoriels ont été retrouvés. Des essais simulés ont confirmé le refus des redirections externes, la régénération des bitmaps au redimensionnement, l'annulation à la fermeture et la conservation des deux images après échec. Le concepteur Visual Studio a affiché les deux panneaux et leurs commandes SVG.
+
+Le titre de chaque panneau reprend le nom de la structure affichée. Un échec conserve le titre et l'image précédents.
 
 ### V0.1.7.5 — Tests et validation
 

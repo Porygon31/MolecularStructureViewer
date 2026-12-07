@@ -1,4 +1,3 @@
-using System.Net.Http;
 using MolecularStructureViewer.Forms;
 using MolecularStructureViewer.Services;
 
@@ -15,9 +14,9 @@ namespace MolecularStructureViewer
             // Applique la configuration WinForms du projet, notamment celle de la mise à l’échelle DPI.
             ApplicationConfiguration.Initialize();
 
-            // Les deux panneaux partagent le client HTTP pendant toute la durée de l'application.
-            using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
-            using var mainForm = new MainForm(new PubChemService(httpClient));
+            // Les deux panneaux partagent le service et son client HTTP.
+            using var service = new WikipediaService();
+            using var mainForm = new MainForm(service);
             Application.Run(mainForm);
         }
     }

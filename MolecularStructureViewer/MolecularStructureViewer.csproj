@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Svg" Version="3.4.8" />
     <Compile Update="Controls\MoleculeViewer.cs">
       <SubType>UserControl</SubType>
     </Compile>

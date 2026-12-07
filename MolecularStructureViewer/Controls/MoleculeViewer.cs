@@ -1,9 +1,11 @@
 using System.ComponentModel;
-using System.Drawing.Imaging;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Xml;
+using MolecularStructureViewer.Models;
 using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Controls
@@ -12,13 +14,20 @@ namespace MolecularStructureViewer.Controls
     {
         private CancellationTokenSource? activeSearch;
         private string? lastSearchName;
+        private readonly System.Windows.Forms.Timer resizeTimer = new() { Interval = 150 };
+        private Molecule? displayedMolecule;
+        private SvgPreview? preview;
+        private Size renderedArea;
+        private bool resizeInProgress;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        internal PubChemService? SearchService { get; set; }
+        internal WikipediaService? SearchService { get; set; }
 
         public MoleculeViewer()
         {
             InitializeComponent();
+            resizeTimer.Tick += ResizeTimer_Tick;
+            structurePictureBox.SizeChanged += (_, _) => ScheduleResize();
         }
 
         [Category("Appearance")]
@@ -39,6 +48,9 @@ namespace MolecularStructureViewer.Controls
                 var search = activeSearch;
                 activeSearch = null;
                 search?.Cancel();
+                preview = null;
+                displayedMolecule = null;
+                resizeTimer.Dispose();
 
                 if (structurePictureBox?.Image is not null)
                 {
@@ -92,24 +104,29 @@ namespace MolecularStructureViewer.Controls
                     return;
                 }
 
-                if (molecule is null)
+                Size area = structurePictureBox.ClientSize;
+                Size initialArea = area.Width > 1 && area.Height > 1 ? area : new Size(300, 300);
+                var (newPreview, image) = await Task.Run(() =>
                 {
-                    SetSearchStatus("Molécule introuvable. Essayez le nom anglais.", name);
-                    return;
-                }
-
-                Bitmap? image = DecodePng(molecule.StructureImage);
-                if (image is null)
+                    var newPreview = new SvgPreview(molecule.SvgContent!);
+                    return (newPreview, newPreview.Draw(initialArea));
+                }, search.Token);
+                if (activeSearch != search)
                 {
-                    SetSearchStatus("L’image PNG reçue est invalide.", name);
+                    image.Dispose();
                     return;
                 }
 
                 ReplaceStructureImage(image);
-                displayedStructureLabel.Text = $"Structure affichée : CID {molecule.CID} · {molecule.Name}";
-                statusLabel.Text = molecule.IsAmbiguous
-                    ? $"Nom ambigu ({molecule.MatchCount} résultats)."
-                    : "Structure chargée.";
+                displayedMolecule = molecule;
+                preview = newPreview;
+                renderedArea = initialArea;
+                Title = molecule.WikipediaTitle ?? molecule.Name;
+                displayedStructureLabel.Text = $"Structure affichée : {Title}";
+                sourceLink.Enabled = true;
+                exportButton.Enabled = true;
+                statusLabel.Text = molecule.UsesColor ? "Le SVG d’origine contient des couleurs." : "Structure chargée.";
+                ScheduleResize();
             }
             catch (Exception exception) when (GetSearchErrorMessage(exception) is { } message)
             {
@@ -135,32 +152,128 @@ namespace MolecularStructureViewer.Controls
 
         private static string? GetSearchErrorMessage(Exception exception) => exception switch
         {
-            OperationCanceledException { InnerException: TimeoutException }
+            WikipediaSearchException known => known.Message,
+            TimeoutException or OperationCanceledException { InnerException: TimeoutException }
                 or HttpRequestException { StatusCode: HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout }
                 => "Délai d’attente dépassé.",
             OperationCanceledException => "Recherche annulée.",
-            HttpRequestException { StatusCode: null } => "Connexion à PubChem impossible.",
-            HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Structure introuvable sur PubChem.",
+            HttpRequestException { StatusCode: null } => "Connexion à Wikimedia impossible.",
+            HttpRequestException { StatusCode: HttpStatusCode.NotFound } => "Article ou fichier introuvable.",
             HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } => "Trop de requêtes. Réessayez plus tard.",
-            HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable } => "PubChem est indisponible ou surchargé.",
-            HttpRequestException { StatusCode: >= HttpStatusCode.InternalServerError } => "Erreur du serveur PubChem.",
-            HttpRequestException => "La requête PubChem a échoué.",
-            JsonException or ArgumentException => "Réponse PubChem illisible.",
+            HttpRequestException { StatusCode: HttpStatusCode.ServiceUnavailable } => "Wikimedia est indisponible ou surchargé.",
+            HttpRequestException => "La requête Wikimedia a échoué.",
+            JsonException => "Réponse Wikipédia illisible.",
+            XmlException => "SVG invalide ou non autorisé.",
+            InvalidDataException invalid => invalid.Message,
+            IOException => "Le téléchargement Wikimedia a été interrompu.",
+            ArgumentException or InvalidOperationException or ExternalException or OutOfMemoryException or NotSupportedException
+                => "Le SVG n’a pas pu être affiché.",
             _ => null
         };
 
-        private static Bitmap? DecodePng(byte[] bytes)
+        private void ScheduleResize()
         {
+            if (preview is not null && structurePictureBox.ClientSize != renderedArea)
+            {
+                resizeTimer.Stop();
+                resizeTimer.Start();
+            }
+        }
+
+        private async void ResizeTimer_Tick(object? sender, EventArgs e)
+        {
+            resizeTimer.Stop();
+            Size area = structurePictureBox.ClientSize;
+            if (preview is not { } current || resizeInProgress || area == renderedArea || area.Width <= 1 || area.Height <= 1)
+            {
+                return;
+            }
+
+            resizeInProgress = true;
             try
             {
-                using var stream = new MemoryStream(bytes, writable: false);
-                using var decodedImage = Image.FromStream(stream, useEmbeddedColorManagement: false, validateImageData: true);
-                // La copie affichée reste utilisable après la fermeture du flux de décodage.
-                return decodedImage.RawFormat.Guid == ImageFormat.Png.Guid ? new Bitmap(decodedImage) : null;
+                var image = await Task.Run(() => current.Draw(area));
+                if (preview == current && area == structurePictureBox.ClientSize)
+                {
+                    ReplaceStructureImage(image);
+                    renderedArea = area;
+                }
+                else
+                {
+                    image.Dispose();
+                }
             }
-            catch (Exception exception) when (exception is ArgumentException or ExternalException or OutOfMemoryException)
+            catch (Exception exception) when (GetSearchErrorMessage(exception) is not null)
             {
-                return null;
+                // L’image précédente reste utilisable avec le mode Zoom du contrôle.
+                Debug.WriteLine(exception);
+            }
+            finally
+            {
+                resizeInProgress = false;
+                if (preview is not null && (preview != current || area != structurePictureBox.ClientSize))
+                {
+                    ScheduleResize();
+                }
+            }
+        }
+
+        public void ExportToSvg(string filePath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+            if (displayedMolecule is not { SvgContent: { } content, WikimediaSource: { } source })
+            {
+                throw new InvalidOperationException("Aucune structure SVG à exporter.");
+            }
+
+            SvgExport.Save(filePath, content, source);
+        }
+
+        private void ExportButton_Click(object? sender, EventArgs e)
+        {
+            if (displayedMolecule?.WikimediaSource is not { } source)
+            {
+                return;
+            }
+
+            char[] invalid = Path.GetInvalidFileNameChars();
+            using var dialog = new SaveFileDialog
+            {
+                Filter = "Structure SVG (*.svg)|*.svg",
+                DefaultExt = "svg",
+                FileName = string.Concat(source.FileName.Select(letter => invalid.Contains(letter) ? '_' : letter))
+            };
+            if (dialog.ShowDialog(FindForm()) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                ExportToSvg(dialog.FileName);
+                // La confirmation d’export n’efface pas le résultat de la dernière recherche.
+                MessageBox.Show(FindForm(), "Le SVG et sa notice d’attribution ont été enregistrés.",
+                    "Export SVG", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                MessageBox.Show(FindForm(), exception.Message, "Export SVG impossible", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void SourceLink_LinkClicked(object? sender, LinkLabelLinkClickedEventArgs e)
+        {
+            if (displayedMolecule?.WikimediaSource is { } source)
+            {
+                try
+                {
+                    using var browser = Process.Start(new ProcessStartInfo(source.FilePageUrl.AbsoluteUri) { UseShellExecute = true });
+                }
+                catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+                {
+                    MessageBox.Show(FindForm(), source.FilePageUrl.AbsoluteUri, "Fiche Wikimedia",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
             }
         }
 

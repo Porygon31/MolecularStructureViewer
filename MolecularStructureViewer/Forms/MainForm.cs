@@ -9,7 +9,7 @@ namespace MolecularStructureViewer.Forms
             InitializeComponent();
         }
 
-        internal MainForm(PubChemService searchService) : this()
+        internal MainForm(WikipediaService searchService) : this()
         {
             leftMoleculeViewer.SearchService = searchService;
             rightMoleculeViewer.SearchService = searchService;

@@ -1,0 +1,41 @@
+using System.Xml;
+using Svg;
+
+namespace MolecularStructureViewer.Services
+{
+    internal sealed class SvgPreview
+    {
+        private readonly SvgDocument document;
+
+        static SvgPreview()
+        {
+            SvgDocument.ResolveExternalElements = ExternalType.None;
+            SvgDocument.ResolveExternalImages = ExternalType.None;
+            SvgDocument.ResolveExternalXmlEntites = ExternalType.None;
+        }
+
+        public SvgPreview(string content)
+        {
+            using var text = new StringReader(content);
+            using var reader = XmlReader.Create(text, SvgValidation.CreateReaderSettings());
+            document = SvgDocument.Open<SvgDocument>(reader);
+        }
+
+        public Bitmap Draw(Size area)
+        {
+            SizeF natural = document.GetDimensions();
+            if (!float.IsFinite(natural.Width) || !float.IsFinite(natural.Height) || natural.Width <= 0 ||
+                natural.Height <= 0 || area.Width <= 0 || area.Height <= 0)
+            {
+                throw new InvalidDataException("Dimensions du SVG invalides.");
+            }
+
+            var bounded = new Size(Math.Min(area.Width, 4096), Math.Min(area.Height, 4096));
+            // Une seule dimension imposée à SVG.NET conserve le rapport d’origine.
+            Bitmap? bitmap = bounded.Width / natural.Width <= bounded.Height / natural.Height
+                ? document.Draw(bounded.Width, 0)
+                : document.Draw(0, bounded.Height);
+            return bitmap ?? throw new InvalidDataException("Le SVG ne produit pas d’image.");
+        }
+    }
+}

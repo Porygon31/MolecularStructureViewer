@@ -75,7 +75,7 @@ namespace MolecularStructureViewer.Forms
             applicationStatusLabel.TextAlign = ContentAlignment.MiddleLeft;
 
             sourceStatusLabel.Name = "sourceStatusLabel";
-            sourceStatusLabel.Text = "PubChem";
+            sourceStatusLabel.Text = "Wikipédia (anglais)";
 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
