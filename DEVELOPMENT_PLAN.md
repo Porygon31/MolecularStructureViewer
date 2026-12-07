@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Créer une application Windows en C# et WinForms capable de rechercher deux molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte, à partir de PubChem.
+Créer une application Windows en C# et WinForms capable de rechercher deux molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 utilise les SVG originaux de Wikipédia anglophone ; la génération locale RDKit et le mode hybride sont prévus pour la V0.2.
 
 La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité, de 3D, d'historique et de stockage sont hors périmètre pour l'instant.
 
@@ -11,10 +11,10 @@ La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'ana
 - C# / .NET 10 (net10.0-windows).
 - Windows Forms, Visual Studio 2026, Windows 10/11.
 - Interface utilisateur en français ; noms des classes et méthodes en anglais.
-- API PubChem PUG REST, requêtes HTTPS, HttpClient et System.Text.Json.
+- API Wikipédia EN / MediaWiki pour la V0.1.7 ; API PubChem PUG REST pour l'implémentation initiale et les données chimiques de la future V0.2 ; requêtes HTTPS, HttpClient et System.Text.Json.
 - Dépôt Git : https://github.com/Porygon31/MolecularStructureViewer.git
 
-## Architecture cible
+## Architecture initiale (V0.1.1 à V0.1.6)
 
 Conserver la solution et le projet existants ; adapter les chemins à l'arborescence réelle sans dupliquer le projet.
 
@@ -162,87 +162,107 @@ Validation : un échec de recherche ne fait pas planter l'application et laisse 
 
 Critère global : application Windows fonctionnelle, simple et stable permettant de visualiser et comparer deux formules topologiques 2D, sans fonctionnalités supplémentaires.
 
-## V0.1.7 — Moteur de rendu vectoriel local et orientation moléculaire
+## V0.1.7 — Structures moléculaires SVG de Wikipédia (anglais)
 
 ### Objectif et périmètre
 
-Remplacer la récupération du PNG par la génération locale de formules topologiques 2D en SVG, monochromes, dans un style de publication scientifique proche de Wikipédia. L'application reste en C#/.NET 10 WinForms : aucun moteur Python externe n'est prévu.
+Remplacer l'affichage des PNG téléchargés depuis PubChem par les formules topologiques 2D vectorielles originales de Wikipédia anglophone, généralement dessinées selon des conventions de publication scientifique. L'objectif visuel reste une structure noire sur fond blanc, lisible et orientée comme les illustrations classiques (notamment les benzodiazépines).
 
-Les étapes V0.1.1 à V0.1.6 constituent l'historique de la première implémentation. Leurs références au PNG décrivent l'ancien pipeline et sont remplacées par les exigences ci-dessous à partir de la V0.1.7. Conserver leurs validations et états de checklist existants ; ne pas les déclarer terminés sans preuve.
+La V0.1.7 utilise exclusivement Wikipédia en anglais pour les représentations moléculaires. RDKit, la génération locale de structures à partir du SMILES, l'alignement automatique et le mode hybride sont reportés à la V0.2. Il ne faut pas installer RDKit, imposer x64 à cause de RDKit ni introduire Python pour cette version. La bibliothèque `Svg` (SVG.NET) sert uniquement au rendu des SVG.
 
-PubChem fournit seulement les données chimiques (CID, nom, SMILES, formule, etc.). La génération du dessin ne nécessite aucune connexion après réception ou chargement des données chimiques. Le SVG reste la source graphique de référence ; seuls des Bitmaps temporaires, générés localement, sont autorisés pour l'affichage WinForms. Aucun PNG ne doit être téléchargé depuis PubChem ni stocké dans le modèle.
+Les étapes V0.1.1 à V0.1.6 conservent leur historique et leurs validations : leurs mentions du PNG décrivent l'ancien pipeline. À partir de la V0.1.7, aucun téléchargement PNG PubChem ne doit intervenir dans le parcours de visualisation. Conserver le code historique de PubChem qui reste utile, sans régression ni suppression injustifiée ; il ne sert pas de secours pour les images dans cette version.
 
-### V0.1.7.1 — Validation des dépendances
+Le SVG original est la source de référence. Seuls des Bitmaps temporaires générés en mémoire pour WinForms sont autorisés ; pas de conversion PNG persistante, ni d'image raster téléchargée comme substitut.
 
-- [ ] Examiner les fichiers réellement présents, les conventions et les fonctionnalités existantes avant modification.
-- [ ] Conserver `net10.0-windows`, WinForms et cibler x64 (`PlatformTarget=x64`) pour les DLL natives de RDKit.
-- [ ] Vérifier puis fixer les versions compatibles de `RDKit2DotNetStandard` (version candidate : 1.0.42) et `Svg` (SVG.NET, version candidate : 3.4.8).
-- [ ] Vérifier les signatures C# réellement exposées par le wrapper `GraphMolWrap`, notamment les méthodes de lecture du SMILES, calcul de coordonnées 2D, dessin SVG, palette monochrome et alignement contraint.
-- [ ] Réaliser un test minimal SMILES → SVG et un test de chargement des DLL natives Windows x64. Vérifier leur présence à la compilation et à la publication.
-- [ ] Si une API nécessaire manque, documenter la limitation et proposer une alternative C# compatible sans inventer de méthode ni réintroduire de téléchargement PNG. Ne pas modifier tout le pipeline avant d'avoir validé la faisabilité du moteur.
-- [ ] Ne pas imposer un environnement Python ou un changement de technologie sans validation utilisateur.
+### V0.1.7.1 — Vérification de l'API et des images
 
-### V0.1.7.2 — Données chimiques et architecture
+- [ ] Examiner le projet réel et les fonctionnalités existantes. Conserver les deux panneaux indépendants et les conventions WinForms/.NET 10.
+- [ ] Tester l'API Page Summary de Wikipédia anglophone pour les molécules de référence. Aucun recours à Wikipédia francophone ni identifiant Wikidata requis.
+- [ ] Vérifier le champ `originalimage.source` et suivre les redirections d'articles de manière contrôlée.
+- [ ] Vérifier que l'URL pointe réellement vers un SVG original de Wikimedia (et non vers une miniature PNG, un modèle 3D ou une photographie).
+- [ ] Si Page Summary ne fournit pas le SVG recherché, étudier l'API MediaWiki Action de Wikipédia EN (`prop=pageimages` et, si nécessaire, `prop=images` et `imageinfo`) pour obtenir un fichier vectoriel correspondant. Ce repli reste intégralement Wikimedia : il ne constitue pas le mode hybride de la V0.2.
+- [ ] Vérifier puis fixer une version compatible de `Svg` (SVG.NET) pour .NET 10 Windows, et réaliser un test minimal de rendu d'un SVG local.
 
-- [ ] Adapter `Models/Molecule.cs` : conserver le CID, le nom et les informations de correspondance (`MatchCount`, `IsAmbiguous`), ajouter les propriétés chimiques utiles et `string? SvgContent` ; retirer les données PNG, Image ou Bitmap du modèle après intégration du nouveau pipeline.
-- [ ] Adapter `Services/PubChemService.cs` pour récupérer les propriétés chimiques à partir du CID, notamment le SMILES complet incluant la stéréochimie et les isotopes (champ PubChem `SMILES`, à distinguer de `ConnectivitySMILES`).
-- [ ] Conserver les requêtes HTTPS asynchrones, la gestion d'erreurs, l'annulation, les avertissements d'ambiguïté et l'indépendance des deux recherches.
-- [ ] Créer `Services/MoleculeSvgService.cs` : génération du SVG à partir d'un SMILES ou de données MOL, sans dépendance à l'interface WinForms.
-- [ ] Créer `Services/MoleculeAlignmentService.cs` : détection des squelettes communs et orientation des coordonnées atomiques.
-- [ ] Ajouter `Resources/Templates/` pour les modèles de référence MOL disposant de coordonnées 2D.
+Exemples de requêtes :
 
-Flux cible : nom → PubChem → CID + SMILES complet → RDKit → alignement éventuel → SVG → affichage WinForms ou export SVG.
+```http
+GET https://en.wikipedia.org/api/rest_v1/page/summary/Diazepam
+GET https://en.wikipedia.org/api/rest_v1/page/summary/Caffeine
+GET https://en.wikipedia.org/w/api.php?action=query&titles=Diazepam&prop=pageimages&piprop=name%7Coriginal&redirects=1&format=json&formatversion=2
+```
 
-### V0.1.7.3 — Génération SVG monochrome
+Ces endpoints sont des exemples à vérifier réellement. La présence de `originalimage` ne garantit ni un SVG, ni une formule topologique correcte, ni une orientation donnée.
 
-- [ ] Générer la structure avec RDKit via le wrapper C# (équivalents vérifiés de `RWMol.MolFromSmiles`, `compute2DCoords`, `MolDraw2DSVG` et finalisation du dessin).
-- [ ] Utiliser une palette entièrement noire pour les atomes et les liaisons, sans couleurs d'hétéroatomes ; privilégier la méthode équivalente à `useBWAtomPalette()`.
-- [ ] Produire un SVG à fond transparent (`clearBackground = false` lorsque disponible). Le fond du contrôle WinForms reste blanc.
-- [ ] Paramètres de départ du rendu : `bondLineWidth = 2.0`, `multipleBondOffset = 0.18`, `minFontSize = 14`, sous réserve des types et options réellement exposés. Les ajuster si nécessaire pour éviter les collisions ou le rognage des symboles.
-- [ ] Conserver les charges, isotopes, stéréochimie, liaisons multiples et labels chimiques ; ne pas modifier la molécule pour améliorer son apparence.
-- [ ] Assurer des marges suffisantes et des proportions cohérentes. Le SVG doit contenir uniquement des éléments vectoriels, sans image raster incorporée.
+### V0.1.7.2 — Service Wikipédia
 
-### V0.1.7.4 — Orientation et comparaison
+- [ ] Créer `Services/WikipediaService.cs` ; réutiliser un HttpClient, des requêtes asynchrones HTTPS, CancellationToken, des délais d'attente et un User-Agent explicite identifiant l'application avec un moyen de contact (par exemple le lien du dépôt).
+- [ ] Rechercher par titre anglais fourni par l'utilisateur (ex. Diazepam, Caffeine, Oxazepam). Nettoyer les espaces et appliquer `Uri.EscapeDataString()` même avec les noms anglais. L'interface reste en français.
+- [ ] Gérer les titres redirigés, les homonymes, les pages de désambiguïsation, les articles absents et les images absentes. Ne pas assimiler automatiquement une page quelconque à une molécule.
+- [ ] Récupérer l'URL du fichier original, son nom, sa page de provenance et les informations de licence/auteur nécessaires à l'attribution (via `imageinfo` lorsque nécessaire).
+- [ ] Privilégier un SVG de formule topologique 2D correspondant exactement à l'identité de la molécule (sels, stéréoisomères et noms proches inclus). Utiliser le contexte de l'article, les légendes et métadonnées du fichier ; le seul suffixe .svg ou le nom du fichier ne suffit pas à garantir la justesse chimique.
+- [ ] Ne pas afficher comme structure confirmée une image dont l'identité ou la nature est incertaine. Si aucune formule topologique SVG adéquate n'est disponible, afficher un message explicite, conserver l'ancien résultat et ne pas basculer sur PubChem PNG ou RDKit.
+- [ ] Respecter les limites de requêtes et les conditions de réutilisation de Wikimedia.
 
-- [ ] Commencer avec un modèle de référence `Resources/Templates/Benzodiazepine14.mol` destiné aux 1,4-benzodiazépines classiques compatibles.
-- [ ] Orienter le benzène fusionné à gauche, le cycle diazépine à droite et, lorsqu'il est présent et compatible, le substituant phényle en position 5 vers le bas, comme dans la représentation classique du diazépam.
-- [ ] Détecter les correspondances par sous-structure, sélectionner une correspondance déterministe et aligner les coordonnées 2D des atomes communs au modèle.
-- [ ] Si le wrapper expose une fonction d'alignement contraint équivalente à `generateDepictionMatching2DStructure`, l'utiliser ; sinon étudier un alignement explicite des coordonnées atomiques compatible avec le wrapper. Ne jamais pivoter les symboles d'une image raster ni inverser la stéréochimie.
-- [ ] En absence de correspondance ou d'alignement fiable, générer une représentation RDKit standard et ne pas prétendre qu'un modèle a été appliqué.
-- [ ] Harmoniser la longueur affichée des liaisons entre les deux panneaux : employer une échelle commune (en tenant compte de leurs dimensions et de la place nécessaire aux deux structures), sans déformer le dessin ni rogner les atomes.
-- [ ] Préparer un mécanisme extensible pour de futurs modèles (1,5-benzodiazépines, triazolobenzodiazépines, imidazobenzodiazépines et thiénodiazépines). Leur implémentation reste hors périmètre immédiat.
+### V0.1.7.3 — Modèle et validation du SVG
 
-### V0.1.7.5 — Affichage WinForms et export
+- [ ] Adapter `Models/Molecule.cs` avec `string? SvgContent`, le titre anglais résolu et les métadonnées de provenance (URL de l'article, URL du fichier, auteur/licence/attribution si disponibles). Conserver les métadonnées existantes utiles, sans exiger un CID pour une recherche Wikipédia.
+- [ ] Retirer le stockage PNG du nouveau parcours de visualisation ; ne pas stocker de Bitmap dans le modèle de données.
+- [ ] Télécharger uniquement des SVG originaux provenant de domaines Wikimedia autorisés, y compris après redirection. Vérifier le type de contenu et la validité du document XML/SVG, pas seulement l'extension.
+- [ ] Limiter la taille des téléchargements et utiliser un traitement XML sûr (DTD/entités externes et résolution de ressources externes désactivées). Refuser les scripts, références externes, événements actifs et SVG contenant des images raster incorporées ; ne pas exécuter de contenu distant.
+- [ ] Privilégier les formules topologiques monochromes et conserver les orientations originales. Ne pas recolorer, pivoter arbitrairement, redessiner ou modifier les éléments chimiques. Signaler une représentation non conforme au style souhaité au lieu de promettre que toutes les images Wikipédia sont en noir et blanc.
+- [ ] Conserver le SVG original validé comme source exportable, ainsi que son attribution. Ne pas modifier son viewBox, ses tracés ou ses labels chimiques.
 
-- [ ] Adapter `Controls/MoleculeViewer.cs` pour lire le SVG généré localement via SVG.NET (`SvgDocument`) et le rasteriser uniquement en mémoire, à la taille utile du contrôle.
-- [ ] Préserver le ratio initial et la netteté du dessin à différents niveaux DPI ; ne pas étirer les images.
-- [ ] Mettre en place une temporisation de redimensionnement d'environ 150 ms, en réutilisant le SVG/document analysé ; ne pas recalculer la chimie à chaque Resize.
-- [ ] Régénérer le Bitmap seulement en cas de changement de taille ou de contenu ; remplacer l'image sur le thread UI et disposer l'ancienne image après son retrait du contrôle. Libérer les ressources GDI+, les objets natifs RDKit et les timers lors de la fermeture.
-- [ ] Exécuter les calculs potentiellement coûteux en dehors du thread UI, prévenir les résultats obsolètes lors de recherches successives et conserver l'indépendance des deux panneaux.
-- [ ] Exposer `ExportToSvg(string filePath)` et ajouter un bouton d'export par panneau (ou un menu équivalent permettant de choisir la molécule) avec SaveFileDialog. Désactiver l'export si aucune structure n'est affichée.
-- [ ] Écrire le SVG original en UTF-8, sans conversion raster ; les fichiers doivent être utilisables dans Inkscape.
-- [ ] Préserver la compatibilité avec le Designer WinForms, les recherches existantes et les messages d'erreur.
+Flux cible : nom anglais → Wikipédia EN → métadonnées/média Wikimedia → SVG original validé → affichage WinForms ou export SVG.
 
-### V0.1.7.6 — Tests de validation
+### V0.1.7.4 — Affichage WinForms et export
 
-- [ ] Vérifier la compilation et le chargement des DLL sur .NET 10 Windows x64.
-- [ ] Tester au minimum le diazépam, nordazépam, oxazépam, lorazépam et temazépam pour l'orientation des squelettes compatibles.
-- [ ] Tester également la caféine et l'aspirine pour vérifier le rendu standard sans modèle.
-- [ ] Tester une molécule avec stéréochimie spécifiée (et une paire d'énantiomères) et vérifier que l'identité chimique est préservée avant/après alignement.
-- [ ] Vérifier la validité XML des SVG, l'absence de raster incorporé, le fond transparent et les traits/labels noirs.
-- [ ] Vérifier visuellement le modèle de référence et la direction des cycles ; ne pas accepter une simple rotation arbitraire du dessin.
-- [ ] Vérifier l'échelle commune, la lisibilité et l'absence de déformation ou de rognage dans les deux panneaux.
-- [ ] Tester un SMILES invalide, une erreur réseau et un échec natif ; afficher une erreur exploitable et conserver l'ancienne structure si possible.
-- [ ] Tester les recherches simultanées, le redimensionnement, la fermeture et les recherches répétées sans fuite de ressources.
-- [ ] Exporter un SVG par panneau et vérifier son ouverture dans Inkscape.
-- [ ] Vérifier qu'aucune requête PNG PubChem ni stockage PNG ne subsiste dans le nouveau pipeline.
-- [ ] Distinguer les tests automatisés/compilation possibles dans Codex Cloud des tests graphiques et natifs à exécuter sur Windows ; ne cocher que les validations réellement effectuées.
+- [ ] Adapter `Controls/MoleculeViewer.cs` pour afficher le SVG via SVG.NET (`SvgDocument`) et le rasteriser uniquement en mémoire à la taille utile du contrôle.
+- [ ] Afficher sur fond blanc, préserver les proportions, la lisibilité des liaisons et des labels, et conserver l'orientation d'origine sans rotation automatique.
+- [ ] Réutiliser le SVG chargé, régénérer le Bitmap uniquement lorsque la taille utile ou le contenu change, avec une temporisation de redimensionnement d'environ 150 ms si nécessaire.
+- [ ] Libérer correctement l'ancien Bitmap et les ressources GDI+ ; prévenir les résultats obsolètes, respecter le thread UI et annuler les opérations à la fermeture.
+- [ ] Conserver la recherche indépendante des deux panneaux, les états de chargement, la touche Entrée et les messages d'erreur.
+- [ ] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
+- [ ] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Désactiver l'export sans structure valide.
+- [ ] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
+- [ ] Préserver le Designer WinForms. Une échelle chimique commune (longueur des liaisons entre dessins de sources différentes) et l'alignement automatique ne sont pas garantis par les SVG Wikipédia ; les reporter à la V0.2.
 
-Critère global : deux structures 2D générées localement, en SVG monochrome, exportables et visuellement comparables, avec orientation conventionnelle des 1,4-benzodiazépines compatibles et un rendu standard fiable pour les autres molécules. La V0.1.7 ne comprend ni superposition, ni calcul de similarité, ni modification chimique.
+### V0.1.7.5 — Tests et validation
 
-Documentation technique :
-- https://www.nuget.org/packages/RDKit2DotNetStandard
+- [ ] Compiler le projet, vérifier le Designer et tester sous Windows.
+- [ ] Tester les recherches en anglais : diazepam, nordazepam, oxazepam, lorazepam, temazepam, alprazolam, caffeine et aspirin ; consigner pour chaque résultat le fichier réellement retourné, le type de média et la conformité visuelle.
+- [ ] Vérifier que les structures classiques disponibles sont bien des SVG 2D correspondant aux molécules, en noir et blanc lorsque disponible, et que leur orientation originale est conservée ; signaler les exceptions.
+- [ ] Tester les espaces, redirections, homonymes, pages absentes, fichiers PNG, modèles 3D, SVG invalide ou dangereux, erreurs réseau et délais d'attente.
+- [ ] Vérifier la conservation du dernier résultat en cas d'échec et l'indépendance des recherches simultanées.
+- [ ] Vérifier le redimensionnement, les proportions, le DPI et la libération des ressources graphiques.
+- [ ] Exporter les deux structures et vérifier dans Inkscape leur contenu vectoriel et leur attribution.
+- [ ] Vérifier qu'aucun téléchargement de PNG ni appel RDKit ne se produit dans le parcours V0.1.7.
+- [ ] Documenter les tests réellement exécutés ; distinguer la compilation/tests automatisés possibles dans Codex Cloud de la validation graphique à effectuer sous Windows.
+
+Critère global : deux formules topologiques 2D SVG originales de Wikipédia anglophone affichables côte à côte et exportables dans Inkscape. En l'absence de dessin approprié, expliquer l'indisponibilité plutôt que d'afficher un média incorrect. Aucune génération chimique locale ni bascule hybride dans cette version.
+
+Documentation :
+- https://www.mediawiki.org/wiki/Page_Content_Service
+- https://www.mediawiki.org/wiki/Extension:PageImages
+- https://www.mediawiki.org/wiki/API:Imageinfo
+- https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy
 - https://www.nuget.org/packages/Svg
+
+## V0.2 — Moteur hybride Wikipédia SVG + RDKit (prévu, hors périmètre V0.1.7)
+
+Objectif : conserver les SVG originaux de Wikipédia EN et ajouter un moteur local de génération SVG en C# avec RDKit, alimenté par les données chimiques textuelles de PubChem. La V0.2 ne doit débuter qu'après validation de la V0.1.7 et demande explicite.
+
+- [ ] Valider `RDKit2DotNetStandard`, les API réellement exposées et les DLL natives x64 sous .NET 10 Windows. Ne pas imposer Python ni un changement de technologie sans validation.
+- [ ] Adapter `PubChemService.cs` pour récupérer le CID et le SMILES complet avec stéréochimie et isotopes, sans image PNG.
+- [ ] Créer `MoleculeSvgService.cs` pour générer des formules topologiques SVG monochromes à fond transparent, avec style, police et épaisseur des liaisons harmonisés.
+- [ ] Créer `MoleculeAlignmentService.cs` et `Resources/Templates/Benzodiazepine14.mol` pour aligner les 1,4-benzodiazépines compatibles : cycle benzénique à gauche, cycle diazépine à droite, substituant phényle vers le bas lorsqu'il est présent et compatible. Rendu RDKit standard en absence de modèle.
+- [ ] Préserver la connectivité, les charges, isotopes et la stéréochimie. Préparer d'autres familles de modèles seulement après validation du premier.
+- [ ] Ajouter un choix de source : Automatique (Wikipédia SVG valide en priorité, sinon RDKit), Wikipédia uniquement, RDKit uniquement. Afficher l'origine de chaque résultat.
+- [ ] Harmoniser l'échelle des liaisons pour la comparaison lorsque les coordonnées atomiques ou une référence fiable sont disponibles ; préserver l'orientation originale des SVG Wikipédia.
+- [ ] Tester la génération locale, le chargement des DLL natives sur Windows, la conformité des structures, les modes de source, les replis, l'orientation, l'échelle et l'export SVG. Signaler les limites de tout alignement automatique.
+- [ ] Détailler la feuille de route V0.2 avant l'implémentation ; les fonctionnalités avancées de similarité, superposition et modification chimique restent hors périmètre tant qu'elles n'ont pas été demandées.
+
+Documentation RDKit :
+- https://www.nuget.org/packages/RDKit2DotNetStandard
 - https://www.rdkit.org/docs/source/rdkit.Chem.rdDepictor.html
 - https://www.rdkit.org/docs/source/rdkit.Chem.Draw.rdMolDraw2D.html
 - https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
@@ -264,4 +284,4 @@ Documentation technique :
 
 Zoom et déplacement, formule brute, masse molaire, SMILES/InChI, historique SQLite, export PNG, superposition, différences structurelles, groupes fonctionnels, similarité de Tanimoto, représentation interactive 3D.
 
-Ces fonctionnalités feront l'objet d'une roadmap distincte après validation de la V0.1.
+Ces fonctionnalités feront l'objet d'une roadmap distincte après validation de la V0.1, à l'exception des éléments explicitement intégrés à la V0.2 ci-dessus.
