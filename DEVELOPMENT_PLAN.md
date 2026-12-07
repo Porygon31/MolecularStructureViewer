@@ -121,16 +121,18 @@ public class Molecule
 }
 ```
 
-- [ ] Relier chaque bouton de recherche à son propre traitement asynchrone.
-- [ ] Vérifier la saisie avant toute requête.
-- [ ] Afficher un état de chargement et désactiver temporairement le bouton concerné.
-- [ ] Récupérer le CID et l'image via le service partagé.
-- [ ] Convertir les octets en image indépendante du flux utilisé pour la décoder ; disposer le flux et l'image temporaire.
-- [ ] Remplacer la PictureBox seulement en cas de succès et libérer l'ancienne image avec Dispose().
-- [ ] Réactiver le bouton même en cas d'erreur, notamment via finally.
-- [ ] Garantir que les recherches gauche et droite n'interfèrent pas.
+- [x] Relier chaque bouton de recherche à son propre traitement asynchrone.
+- [x] Vérifier la saisie avant toute requête.
+- [x] Afficher un état de chargement et désactiver temporairement le bouton concerné.
+- [x] Récupérer le CID et l'image via le service partagé.
+- [x] Convertir les octets en image indépendante du flux utilisé pour la décoder ; disposer le flux et l'image temporaire.
+- [x] Remplacer la PictureBox seulement en cas de succès et libérer l'ancienne image avec Dispose().
+- [x] Réactiver le bouton même en cas d'erreur, notamment via finally.
+- [x] Garantir que les recherches gauche et droite n'interfèrent pas.
 
 Validation : deux molécules différentes s'affichent simultanément et chacune peut être remplacée sans toucher à l'autre.
+
+L'essai WinForms avec PubChem a affiché `diazepam` (CID 3016) et `caffeine` (CID 2519), puis remplacé la structure de gauche par `oxazepam` (CID 4616) en conservant celle de droite. Les essais simulés ont confirmé le refus des saisies vides, l'indépendance des recherches simultanées, la conservation de la dernière image après échec et la libération des images remplacées.
 
 ## V0.1.5 — Gestion des erreurs
 

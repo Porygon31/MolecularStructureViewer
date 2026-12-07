@@ -1,3 +1,5 @@
+using MolecularStructureViewer.Services;
+
 namespace MolecularStructureViewer.Forms
 {
     public partial class MainForm : Form
@@ -5,6 +7,12 @@ namespace MolecularStructureViewer.Forms
         public MainForm()
         {
             InitializeComponent();
+        }
+
+        internal MainForm(PubChemService searchService) : this()
+        {
+            leftMoleculeViewer.SearchService = searchService;
+            rightMoleculeViewer.SearchService = searchService;
         }
     }
 }

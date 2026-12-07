@@ -1,4 +1,6 @@
+using System.Net.Http;
 using MolecularStructureViewer.Forms;
+using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer
 {
@@ -12,7 +14,11 @@ namespace MolecularStructureViewer
         {
             // Applique la configuration WinForms du projet, notamment celle de la mise à l’échelle DPI.
             ApplicationConfiguration.Initialize();
-            Application.Run(new MainForm());
+
+            // Les deux panneaux partagent le client HTTP pendant toute la durée de l'application.
+            using var httpClient = new HttpClient();
+            using var mainForm = new MainForm(new PubChemService(httpClient));
+            Application.Run(mainForm);
         }
     }
 }
