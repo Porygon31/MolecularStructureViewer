@@ -160,6 +160,91 @@ Validation : un échec de recherche ne fait pas planter l'application et laisse 
 
 Critère global : application Windows fonctionnelle, simple et stable permettant de visualiser et comparer deux formules topologiques 2D, sans fonctionnalités supplémentaires.
 
+## V0.1.7 — Moteur de rendu vectoriel local et orientation moléculaire
+
+### Objectif et périmètre
+
+Remplacer la récupération du PNG par la génération locale de formules topologiques 2D en SVG, monochromes, dans un style de publication scientifique proche de Wikipédia. L'application reste en C#/.NET 10 WinForms : aucun moteur Python externe n'est prévu.
+
+Les étapes V0.1.1 à V0.1.6 constituent l'historique de la première implémentation. Leurs références au PNG décrivent l'ancien pipeline et sont remplacées par les exigences ci-dessous à partir de la V0.1.7. Conserver leurs validations et états de checklist existants ; ne pas les déclarer terminés sans preuve.
+
+PubChem fournit seulement les données chimiques (CID, nom, SMILES, formule, etc.). La génération du dessin ne nécessite aucune connexion après réception ou chargement des données chimiques. Le SVG reste la source graphique de référence ; seuls des Bitmaps temporaires, générés localement, sont autorisés pour l'affichage WinForms. Aucun PNG ne doit être téléchargé depuis PubChem ni stocké dans le modèle.
+
+### V0.1.7.1 — Validation des dépendances
+
+- [ ] Examiner les fichiers réellement présents, les conventions et les fonctionnalités existantes avant modification.
+- [ ] Conserver `net10.0-windows`, WinForms et cibler x64 (`PlatformTarget=x64`) pour les DLL natives de RDKit.
+- [ ] Vérifier puis fixer les versions compatibles de `RDKit2DotNetStandard` (version candidate : 1.0.42) et `Svg` (SVG.NET, version candidate : 3.4.8).
+- [ ] Vérifier les signatures C# réellement exposées par le wrapper `GraphMolWrap`, notamment les méthodes de lecture du SMILES, calcul de coordonnées 2D, dessin SVG, palette monochrome et alignement contraint.
+- [ ] Réaliser un test minimal SMILES → SVG et un test de chargement des DLL natives Windows x64. Vérifier leur présence à la compilation et à la publication.
+- [ ] Si une API nécessaire manque, documenter la limitation et proposer une alternative C# compatible sans inventer de méthode ni réintroduire de téléchargement PNG. Ne pas modifier tout le pipeline avant d'avoir validé la faisabilité du moteur.
+- [ ] Ne pas imposer un environnement Python ou un changement de technologie sans validation utilisateur.
+
+### V0.1.7.2 — Données chimiques et architecture
+
+- [ ] Adapter `Models/Molecule.cs` : conserver le CID, le nom et les informations de correspondance (`MatchCount`, `IsAmbiguous`), ajouter les propriétés chimiques utiles et `string? SvgContent` ; retirer les données PNG, Image ou Bitmap du modèle après intégration du nouveau pipeline.
+- [ ] Adapter `Services/PubChemService.cs` pour récupérer les propriétés chimiques à partir du CID, notamment le SMILES complet incluant la stéréochimie et les isotopes (champ PubChem `SMILES`, à distinguer de `ConnectivitySMILES`).
+- [ ] Conserver les requêtes HTTPS asynchrones, la gestion d'erreurs, l'annulation, les avertissements d'ambiguïté et l'indépendance des deux recherches.
+- [ ] Créer `Services/MoleculeSvgService.cs` : génération du SVG à partir d'un SMILES ou de données MOL, sans dépendance à l'interface WinForms.
+- [ ] Créer `Services/MoleculeAlignmentService.cs` : détection des squelettes communs et orientation des coordonnées atomiques.
+- [ ] Ajouter `Resources/Templates/` pour les modèles de référence MOL disposant de coordonnées 2D.
+
+Flux cible : nom → PubChem → CID + SMILES complet → RDKit → alignement éventuel → SVG → affichage WinForms ou export SVG.
+
+### V0.1.7.3 — Génération SVG monochrome
+
+- [ ] Générer la structure avec RDKit via le wrapper C# (équivalents vérifiés de `RWMol.MolFromSmiles`, `compute2DCoords`, `MolDraw2DSVG` et finalisation du dessin).
+- [ ] Utiliser une palette entièrement noire pour les atomes et les liaisons, sans couleurs d'hétéroatomes ; privilégier la méthode équivalente à `useBWAtomPalette()`.
+- [ ] Produire un SVG à fond transparent (`clearBackground = false` lorsque disponible). Le fond du contrôle WinForms reste blanc.
+- [ ] Paramètres de départ du rendu : `bondLineWidth = 2.0`, `multipleBondOffset = 0.18`, `minFontSize = 14`, sous réserve des types et options réellement exposés. Les ajuster si nécessaire pour éviter les collisions ou le rognage des symboles.
+- [ ] Conserver les charges, isotopes, stéréochimie, liaisons multiples et labels chimiques ; ne pas modifier la molécule pour améliorer son apparence.
+- [ ] Assurer des marges suffisantes et des proportions cohérentes. Le SVG doit contenir uniquement des éléments vectoriels, sans image raster incorporée.
+
+### V0.1.7.4 — Orientation et comparaison
+
+- [ ] Commencer avec un modèle de référence `Resources/Templates/Benzodiazepine14.mol` destiné aux 1,4-benzodiazépines classiques compatibles.
+- [ ] Orienter le benzène fusionné à gauche, le cycle diazépine à droite et, lorsqu'il est présent et compatible, le substituant phényle en position 5 vers le bas, comme dans la représentation classique du diazépam.
+- [ ] Détecter les correspondances par sous-structure, sélectionner une correspondance déterministe et aligner les coordonnées 2D des atomes communs au modèle.
+- [ ] Si le wrapper expose une fonction d'alignement contraint équivalente à `generateDepictionMatching2DStructure`, l'utiliser ; sinon étudier un alignement explicite des coordonnées atomiques compatible avec le wrapper. Ne jamais pivoter les symboles d'une image raster ni inverser la stéréochimie.
+- [ ] En absence de correspondance ou d'alignement fiable, générer une représentation RDKit standard et ne pas prétendre qu'un modèle a été appliqué.
+- [ ] Harmoniser la longueur affichée des liaisons entre les deux panneaux : employer une échelle commune (en tenant compte de leurs dimensions et de la place nécessaire aux deux structures), sans déformer le dessin ni rogner les atomes.
+- [ ] Préparer un mécanisme extensible pour de futurs modèles (1,5-benzodiazépines, triazolobenzodiazépines, imidazobenzodiazépines et thiénodiazépines). Leur implémentation reste hors périmètre immédiat.
+
+### V0.1.7.5 — Affichage WinForms et export
+
+- [ ] Adapter `Controls/MoleculeViewer.cs` pour lire le SVG généré localement via SVG.NET (`SvgDocument`) et le rasteriser uniquement en mémoire, à la taille utile du contrôle.
+- [ ] Préserver le ratio initial et la netteté du dessin à différents niveaux DPI ; ne pas étirer les images.
+- [ ] Mettre en place une temporisation de redimensionnement d'environ 150 ms, en réutilisant le SVG/document analysé ; ne pas recalculer la chimie à chaque Resize.
+- [ ] Régénérer le Bitmap seulement en cas de changement de taille ou de contenu ; remplacer l'image sur le thread UI et disposer l'ancienne image après son retrait du contrôle. Libérer les ressources GDI+, les objets natifs RDKit et les timers lors de la fermeture.
+- [ ] Exécuter les calculs potentiellement coûteux en dehors du thread UI, prévenir les résultats obsolètes lors de recherches successives et conserver l'indépendance des deux panneaux.
+- [ ] Exposer `ExportToSvg(string filePath)` et ajouter un bouton d'export par panneau (ou un menu équivalent permettant de choisir la molécule) avec SaveFileDialog. Désactiver l'export si aucune structure n'est affichée.
+- [ ] Écrire le SVG original en UTF-8, sans conversion raster ; les fichiers doivent être utilisables dans Inkscape.
+- [ ] Préserver la compatibilité avec le Designer WinForms, les recherches existantes et les messages d'erreur.
+
+### V0.1.7.6 — Tests de validation
+
+- [ ] Vérifier la compilation et le chargement des DLL sur .NET 10 Windows x64.
+- [ ] Tester au minimum le diazépam, nordazépam, oxazépam, lorazépam et temazépam pour l'orientation des squelettes compatibles.
+- [ ] Tester également la caféine et l'aspirine pour vérifier le rendu standard sans modèle.
+- [ ] Tester une molécule avec stéréochimie spécifiée (et une paire d'énantiomères) et vérifier que l'identité chimique est préservée avant/après alignement.
+- [ ] Vérifier la validité XML des SVG, l'absence de raster incorporé, le fond transparent et les traits/labels noirs.
+- [ ] Vérifier visuellement le modèle de référence et la direction des cycles ; ne pas accepter une simple rotation arbitraire du dessin.
+- [ ] Vérifier l'échelle commune, la lisibilité et l'absence de déformation ou de rognage dans les deux panneaux.
+- [ ] Tester un SMILES invalide, une erreur réseau et un échec natif ; afficher une erreur exploitable et conserver l'ancienne structure si possible.
+- [ ] Tester les recherches simultanées, le redimensionnement, la fermeture et les recherches répétées sans fuite de ressources.
+- [ ] Exporter un SVG par panneau et vérifier son ouverture dans Inkscape.
+- [ ] Vérifier qu'aucune requête PNG PubChem ni stockage PNG ne subsiste dans le nouveau pipeline.
+- [ ] Distinguer les tests automatisés/compilation possibles dans Codex Cloud des tests graphiques et natifs à exécuter sur Windows ; ne cocher que les validations réellement effectuées.
+
+Critère global : deux structures 2D générées localement, en SVG monochrome, exportables et visuellement comparables, avec orientation conventionnelle des 1,4-benzodiazépines compatibles et un rendu standard fiable pour les autres molécules. La V0.1.7 ne comprend ni superposition, ni calcul de similarité, ni modification chimique.
+
+Documentation technique :
+- https://www.nuget.org/packages/RDKit2DotNetStandard
+- https://www.nuget.org/packages/Svg
+- https://www.rdkit.org/docs/source/rdkit.Chem.rdDepictor.html
+- https://www.rdkit.org/docs/source/rdkit.Chem.Draw.rdMolDraw2D.html
+- https://pubchem.ncbi.nlm.nih.gov/docs/pug-rest
+
 ## Consignes de travail pour Codex
 
 1. Lire ce document avant toute modification.
