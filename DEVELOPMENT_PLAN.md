@@ -136,15 +136,19 @@ L'essai WinForms avec PubChem a affiché `diazepam` (CID 3016) et `caffeine` (CI
 
 ## V0.1.5 — Gestion des erreurs
 
-- [ ] Champ vide : demander une saisie valide.
-- [ ] Molécule introuvable (HTTP 404 ou aucun CID) : message explicite.
-- [ ] Plusieurs résultats : avertissement et indication du CID affiché.
-- [ ] Échec réseau, délai d'attente, serveur indisponible ou surcharge : message adapté.
-- [ ] PNG invalide : conserver l'ancienne image et afficher l'erreur.
-- [ ] Annuler les opérations en cours à la fermeture et éviter les mises à jour de contrôles disposés.
-- [ ] Distinguer le nom recherché du nom de la structure effectivement affichée, surtout en cas d'échec.
+- [x] Champ vide : demander une saisie valide.
+- [x] Molécule introuvable (HTTP 404 ou aucun CID) : message explicite.
+- [x] Plusieurs résultats : avertissement et indication du CID affiché.
+- [x] Échec réseau, délai d'attente, serveur indisponible ou surcharge : message adapté.
+- [x] PNG invalide : conserver l'ancienne image et afficher l'erreur.
+- [x] Annuler les opérations en cours à la fermeture et éviter les mises à jour de contrôles disposés.
+- [x] Distinguer le nom recherché du nom de la structure effectivement affichée, surtout en cas d'échec.
 
 Validation : un échec de recherche ne fait pas planter l'application et laisse l'autre panneau intact.
+
+Les essais WinForms avec réponses simulées ont couvert la saisie vide, l'ambiguïté, l'absence de CID, les réponses HTTP 404, 429, 500, 503 et 504, la coupure réseau, l'expiration des deux types de requête et les images invalides. La fermeture avec deux recherches en cours a annulé la résolution du CID et le téléchargement du PNG. Lors d'un essai réel, une recherche introuvable a laissé le diazépam (CID 3016) et la caféine (CID 2519) affichés.
+
+Chaque panneau indique la recherche soumise juste avant la plus récente. Le nom de la requête en cours ou en échec figure dans son message d'état.
 
 ## V0.1.7 — Structures moléculaires SVG de Wikipédia (anglais)
 

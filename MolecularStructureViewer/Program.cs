@@ -16,7 +16,7 @@ namespace MolecularStructureViewer
             ApplicationConfiguration.Initialize();
 
             // Les deux panneaux partagent le client HTTP pendant toute la durée de l'application.
-            using var httpClient = new HttpClient();
+            using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
             using var mainForm = new MainForm(new PubChemService(httpClient));
             Application.Run(mainForm);
         }
