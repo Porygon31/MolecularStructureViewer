@@ -14,7 +14,7 @@ La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'ana
 - API Wikipédia EN / MediaWiki pour la V0.1.7 ; API PubChem PUG REST pour l'implémentation initiale et les données chimiques de la future V0.2 ; requêtes HTTPS, HttpClient et System.Text.Json.
 - Dépôt Git : https://github.com/Porygon31/MolecularStructureViewer.git
 
-## Architecture initiale (V0.1.1 à V0.1.6)
+## Architecture initiale (V0.1.1 à V0.1.5)
 
 Conserver la solution et le projet existants ; adapter les chemins à l'arborescence réelle sans dupliquer le projet.
 
@@ -146,22 +146,6 @@ L'essai WinForms avec PubChem a affiché `diazepam` (CID 3016) et `caffeine` (CI
 
 Validation : un échec de recherche ne fait pas planter l'application et laisse l'autre panneau intact.
 
-## V0.1.6 — Tests et finalisation
-
-- [ ] Compilation : dotnet build.
-- [ ] Lancement Windows et vérification du designer Visual Studio.
-- [ ] Recherche de diazepam, oxazepam, caffeine, dopamine.
-- [ ] Affichage de deux molécules simultanément.
-- [ ] Recherche avec la touche Entrée.
-- [ ] Remplacement indépendant des molécules.
-- [ ] Recherche d'un nom inexistant.
-- [ ] Coupure Internet, délai d'attente et image invalide.
-- [ ] Redimensionnement de la fenêtre.
-- [ ] Recherches successives, contrôle de la libération des images et de la réactivité.
-- [ ] Vérifier que .vs, bin, obj, fichiers locaux utilisateur et secrets ne sont pas versionnés.
-
-Critère global : application Windows fonctionnelle, simple et stable permettant de visualiser et comparer deux formules topologiques 2D, sans fonctionnalités supplémentaires.
-
 ## V0.1.7 — Structures moléculaires SVG de Wikipédia (anglais)
 
 ### Objectif et périmètre
@@ -170,7 +154,7 @@ Remplacer l'affichage des PNG téléchargés depuis PubChem par les formules top
 
 La V0.1.7 utilise exclusivement Wikipédia en anglais pour les représentations moléculaires. RDKit, la génération locale de structures à partir du SMILES, l'alignement automatique et le mode hybride sont reportés à la V0.2. Il ne faut pas installer RDKit, imposer x64 à cause de RDKit ni introduire Python pour cette version. La bibliothèque `Svg` (SVG.NET) sert uniquement au rendu des SVG.
 
-Les étapes V0.1.1 à V0.1.6 conservent leur historique et leurs validations : leurs mentions du PNG décrivent l'ancien pipeline. À partir de la V0.1.7, aucun téléchargement PNG PubChem ne doit intervenir dans le parcours de visualisation. Conserver le code historique de PubChem qui reste utile, sans régression ni suppression injustifiée ; il ne sert pas de secours pour les images dans cette version.
+Les étapes V0.1.1 à V0.1.5 conservent leur historique et leurs validations : leurs mentions du PNG décrivent l'ancien pipeline. À partir de la V0.1.7, aucun téléchargement PNG PubChem ne doit intervenir dans le parcours de visualisation. Conserver le code historique de PubChem qui reste utile, sans régression ni suppression injustifiée ; il ne sert pas de secours pour les images dans cette version.
 
 Le SVG original est la source de référence. Seuls des Bitmaps temporaires générés en mémoire pour WinForms sont autorisés ; pas de conversion PNG persistante, ni d'image raster téléchargée comme substitut.
 
