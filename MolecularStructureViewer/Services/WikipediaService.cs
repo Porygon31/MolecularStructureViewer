@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
 using MolecularStructureViewer.Models;
 
 namespace MolecularStructureViewer.Services
@@ -11,6 +13,8 @@ namespace MolecularStructureViewer.Services
     {
         private const string Wikipedia = "https://en.wikipedia.org";
         private const int JsonLimit = 1024 * 1024;
+        private const string SvgMime = "image/svg+xml";
+        private const string PngMime = "image/png";
         private readonly HttpClient client;
         private readonly SemaphoreSlim requestGate = new(1);
 
@@ -58,25 +62,90 @@ namespace MolecularStructureViewer.Services
 
         private async Task<Molecule> SearchAsync(string query, CancellationToken token)
         {
-            string encodedTitle = Uri.EscapeDataString(query);
-            using var summary = await ReadJsonAsync(new Uri($"{Wikipedia}/api/rest_v1/page/summary/{encodedTitle}"), token)
-                .ConfigureAwait(false);
-            if (Text(summary.RootElement, "type") == "disambiguation")
+            var (title, pageImage) = await ReadArticleAsync(query, token).ConfigureAwait(false)
+                ?? await ReadArticleWithExactCaseAsync(query, token).ConfigureAwait(false)
+                ?? throw new WikipediaSearchException("Article introuvable. Essayez le nom anglais de la molécule.");
+
+            using var leadQuery = await ReadJsonAsync(ActionUrl(
+                $"action=parse&page={Uri.EscapeDataString(title)}&section=0&prop=wikitext%7Cimages"), token).ConfigureAwait(false);
+            var lead = Property(leadQuery.RootElement, "parse");
+            var articleImages = Items(Property(lead, "images")).Where(item => item.ValueKind == JsonValueKind.String)
+                .Select(item => FileKey(item.GetString()!)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Le rôle dans l’infobox chimique prime sur l’illustration de l’article, qui peut être une photo.
+            var illustrations = InfoboxImages(Text(lead, "wikitext") ?? "")
+                .Where(image => articleImages.Contains(FileKey(image.FileName)))
+                .OrderBy(image => image.Role)
+                .ThenByDescending(image => SameFile(image.FileName, pageImage))
+                .DistinctBy(image => FileKey(image.FileName), StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (illustrations.Length == 0)
             {
-                throw AmbiguousTitle();
+                throw new WikipediaSearchException("L’infobox chimique ne référence aucun fichier SVG ou PNG exploitable.");
             }
 
-            using var articleQuery = await ReadJsonAsync(ActionUrl(
-                $"action=query&titles={encodedTitle}&redirects=1&prop=pageimages%7Cpageprops&piprop=name%7Coriginal&ppprop=disambiguation"),
+            var candidates = illustrations.Where(image => image.IsSvg).ToList();
+            string alternative = title + ".svg";
+            if (!candidates.Any(image => SameFile(image.FileName, alternative)))
+            {
+                // Ce repli conserve les originaux vectoriels absents de l’infobox, après confirmation de leur identité.
+                candidates.Add(new Illustration(alternative, ImageRole.Alternative));
+            }
+            candidates.AddRange(illustrations.Where(image => !image.IsSvg));
+
+            Exception? firstRejection = null;
+            Molecule? embeddedPng = null;
+            foreach (var image in candidates)
+            {
+                try
+                {
+                    var molecule = await ReadStructureAsync(image, title, query, token).ConfigureAwait(false);
+                    if (image.IsSvg && molecule.SvgContent is null)
+                    {
+                        embeddedPng ??= molecule;
+                        continue;
+                    }
+                    return molecule;
+                }
+                catch (Exception exception) when (IsRejectedImage(exception))
+                {
+                    if (image.Role != ImageRole.Alternative)
+                    {
+                        firstRejection ??= exception;
+                    }
+                }
+            }
+
+            // Le PNG extrait est un dernier recours, après les originaux vectoriels et les PNG de l’infobox.
+            if (embeddedPng is not null)
+            {
+                return embeddedPng;
+            }
+
+            if (firstRejection is SvgImageElementException)
+            {
+                throw new WikipediaSearchException("Le SVG de l’article contient une image intégrée et aucune formule de remplacement n’a été confirmée.");
+            }
+            if (firstRejection is not null)
+            {
+                ExceptionDispatchInfo.Throw(firstRejection);
+            }
+
+            throw new WikipediaSearchException("Aucune formule topologique SVG ou PNG confirmée pour cet article.");
+        }
+
+        private async Task<(string Title, string? PageImage)?> ReadArticleAsync(string title, CancellationToken token)
+        {
+            using var response = await ReadJsonAsync(ActionUrl(
+                $"action=query&titles={Uri.EscapeDataString(title)}&redirects=1&prop=pageimages%7Cpageprops&piprop=name&ppprop=disambiguation"),
                 token).ConfigureAwait(false);
-            var article = Property(articleQuery.RootElement, "query");
+            var article = Property(response.RootElement, "query");
             var page = Items(Property(article, "pages")).SingleOrDefault();
-            string? title = Text(page, "title");
+            string? resolvedTitle = Text(page, "title");
             if (Property(page, "ns") is not { ValueKind: JsonValueKind.Number } ns ||
                 !ns.TryGetInt32(out int namespaceId) || namespaceId != 0 ||
-                Property(page, "missing").ValueKind != JsonValueKind.Undefined || string.IsNullOrWhiteSpace(title))
+                Property(page, "missing").ValueKind != JsonValueKind.Undefined || string.IsNullOrWhiteSpace(resolvedTitle))
             {
-                throw new WikipediaSearchException("Article introuvable. Essayez le nom anglais de la molécule.");
+                return null;
             }
 
             if (Property(Property(page, "pageprops"), "disambiguation").ValueKind != JsonValueKind.Undefined ||
@@ -85,31 +154,40 @@ namespace MolecularStructureViewer.Services
                 throw AmbiguousTitle();
             }
 
-            using var leadQuery = await ReadJsonAsync(ActionUrl(
-                $"action=parse&page={Uri.EscapeDataString(title)}&section=0&prop=wikitext%7Cimages"), token).ConfigureAwait(false);
-            var lead = Property(leadQuery.RootElement, "parse");
-            var articleImages = Items(Property(lead, "images")).Where(item => item.ValueKind == JsonValueKind.String)
-                .Select(item => FileKey(item.GetString()!)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            string? original = Text(Property(summary.RootElement, "originalimage"), "source");
-            string? originalFile = Uri.TryCreate(original, UriKind.Absolute, out var originalUrl) && IsOriginalSvg(originalUrl)
-                ? Uri.UnescapeDataString(originalUrl!.Segments[^1]) : null;
-            string? pageImage = Text(page, "pageimage");
-            var candidates = InfoboxImages(Text(lead, "wikitext") ?? "")
-                .Where(file => articleImages.Contains(FileKey(file)) && MatchesTitle(file, title))
-                .DistinctBy(FileKey, StringComparer.OrdinalIgnoreCase)
+            return (resolvedTitle, Text(page, "pageimage"));
+        }
+
+        private async Task<(string Title, string? PageImage)?> ReadArticleWithExactCaseAsync(string query, CancellationToken token)
+        {
+            using var response = await ReadJsonAsync(ActionUrl(
+                $"action=opensearch&search={Uri.EscapeDataString(query)}&limit=10&namespace=0&redirects=return"),
+                token).ConfigureAwait(false);
+            string normalizedQuery = query.Replace('_', ' ').Normalize();
+            // Les suggestions servent uniquement à retrouver la casse du même titre.
+            var matches = Items(Items(response.RootElement).Skip(1).FirstOrDefault())
+                .Where(item => item.ValueKind == JsonValueKind.String)
+                .Select(item => item.GetString()!)
+                .Where(title => title.Normalize().Equals(normalizedQuery, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.Ordinal)
+                .Take(2)
                 .ToArray();
-            var highlighted = candidates.Where(file => SameFile(file, originalFile) || SameFile(file, pageImage)).ToArray();
-
-            if (highlighted.Length != 1 && candidates.Length != 1)
+            if (matches.Length > 1)
             {
-                throw new WikipediaSearchException(candidates.Length == 0
-                    ? "Aucune formule topologique SVG confirmée pour cet article."
-                    : "Plusieurs SVG possibles. La structure ne peut pas être confirmée.");
+                throw AmbiguousTitle();
             }
+            return matches.Length == 1
+                ? await ReadArticleAsync(matches[0], token).ConfigureAwait(false)
+                : null;
+        }
 
-            string fileName = highlighted.Length == 1 ? highlighted[0] : candidates[0];
+        private static bool IsRejectedImage(Exception exception) => exception is
+            WikipediaSearchException or SvgImageElementException or InvalidDataException or XmlException or
+            HttpRequestException { StatusCode: HttpStatusCode.NotFound };
+
+        private async Task<Molecule> ReadStructureAsync(Illustration image, string title, string query, CancellationToken token)
+        {
             using var fileQuery = await ReadJsonAsync(ActionUrl(
-                $"action=query&titles={Uri.EscapeDataString("File:" + fileName)}&redirects=1&prop=imageinfo" +
+                $"action=query&titles={Uri.EscapeDataString("File:" + image.FileName)}&redirects=1&prop=imageinfo" +
                 "&iiprop=url%7Cmime%7Cextmetadata&iiextmetadatafilter=ImageDescription%7CArtist%7CCredit%7CAttribution%7CLicenseShortName%7CLicenseUrl%7CRestrictions"),
                 token).ConfigureAwait(false);
             var filePage = Items(Property(Property(fileQuery.RootElement, "query"), "pages")).SingleOrDefault();
@@ -118,15 +196,18 @@ namespace MolecularStructureViewer.Services
             string? fileTitle = Text(filePage, "title");
             string? description = MetadataText(metadata, "ImageDescription");
             string? license = MetadataText(metadata, "LicenseShortName");
+            bool isSvg = image.IsSvg;
+            string mime = isSvg ? SvgMime : PngMime;
+            string format = isSvg ? "SVG" : "PNG";
             if (fileTitle is null || !fileTitle.StartsWith("File:", StringComparison.OrdinalIgnoreCase) ||
-                !SameFile(fileTitle, fileName) || Text(file, "mime") != "image/svg+xml" ||
-                !TryOriginalSvg(Text(file, "url"), out var fileUrl) ||
+                !SameFile(fileTitle, image.FileName) || Text(file, "mime") != mime ||
+                !Uri.TryCreate(Text(file, "url"), UriKind.Absolute, out var fileUrl) || !IsOriginalFile(fileUrl, mime) ||
                 !TryFilePage(Text(file, "descriptionurl"), out var filePageUrl) ||
-                !SameFile(fileTitle, Uri.UnescapeDataString(fileUrl!.Segments[^1])) ||
+                !SameFile(fileTitle, Uri.UnescapeDataString(fileUrl.Segments[^1])) ||
                 !SameFile(fileTitle, Uri.UnescapeDataString(filePageUrl!.Segments[^1])) ||
-                !IsStructureDescription(description, title, fileTitle))
+                !IsStructureImage(description, title, image))
             {
-                throw new WikipediaSearchException("Wikimedia ne confirme pas un SVG 2D pour cette molécule.");
+                throw new WikipediaSearchException($"Wikimedia ne confirme pas une formule 2D au format {format} pour cette molécule.");
             }
 
             string? author = MetadataText(metadata, "Artist");
@@ -135,27 +216,27 @@ namespace MolecularStructureViewer.Services
             if (!IsReusableLicense(license, author, attribution, licenseUrl) ||
                 MetadataText(metadata, "Restrictions") is not null)
             {
-                throw new WikipediaSearchException("Les conditions de réutilisation de ce SVG ne sont pas confirmées.");
+                throw new WikipediaSearchException($"Les conditions de réutilisation de ce {format} ne sont pas confirmées.");
             }
 
-            byte[] data = await DownloadAsync(fileUrl!, SvgValidation.MaxBytes, image: true, token).ConfigureAwait(false);
-            var svg = SvgValidation.Read(data);
+            byte[] data = await DownloadAsync(fileUrl, isSvg ? SvgValidation.MaxBytes : PngPreview.MaxBytes, mime, token)
+                .ConfigureAwait(false);
+            (string? content, bool usesColor, byte[]? png) = isSvg ? SvgValidation.Read(data) : (null, false, data);
             var source = new WikimediaSource(
-                new Uri($"{Wikipedia}/wiki/{Uri.EscapeDataString(title.Replace(' ', '_'))}"), fileUrl!, filePageUrl!,
+                new Uri($"{Wikipedia}/wiki/{Uri.EscapeDataString(title.Replace(' ', '_'))}"), fileUrl, filePageUrl!,
                 fileTitle["File:".Length..], author, MetadataText(metadata, "Credit"), license!, licenseUrl, attribution);
-            return new Molecule(null, query, null, 1)
+            return new Molecule(null, query, png, 1)
             {
                 WikipediaTitle = title,
-                SvgContent = svg.Content,
+                SvgContent = content,
                 WikimediaSource = source,
-                UsesColor = svg.UsesColor
+                UsesColor = usesColor
             };
         }
 
         private async Task<JsonDocument> ReadJsonAsync(Uri uri, CancellationToken token)
         {
-            // Un résumé peut manquer alors que l’API Action connaît le titre.
-            byte[] data = await DownloadAsync(uri, JsonLimit, image: false, token).ConfigureAwait(false);
+            byte[] data = await DownloadAsync(uri, JsonLimit, mime: null, token).ConfigureAwait(false);
             var document = JsonDocument.Parse(data);
             if (Property(document.RootElement, "error") is { ValueKind: JsonValueKind.Object } error)
             {
@@ -171,16 +252,16 @@ namespace MolecularStructureViewer.Services
             return document;
         }
 
-        private async Task<byte[]> DownloadAsync(Uri uri, int maximumBytes, bool image, CancellationToken token)
+        private async Task<byte[]> DownloadAsync(Uri uri, int maximumBytes, string? mime, CancellationToken token)
         {
-            string requestedFile = image ? Uri.UnescapeDataString(uri.Segments[^1]) : "";
+            string requestedFile = mime is not null ? Uri.UnescapeDataString(uri.Segments[^1]) : "";
             await requestGate.WaitAsync(token).ConfigureAwait(false);
             try
             {
                 for (int redirects = 0; redirects <= 3; redirects++)
                 {
-                    if (!(image ? IsOriginalSvg(uri) && SameFile(requestedFile, Uri.UnescapeDataString(uri.Segments[^1]))
-                        : IsWikipediaApi(uri)))
+                    if (!(mime is null ? IsWikipediaApi(uri) :
+                        IsOriginalFile(uri, mime) && SameFile(requestedFile, Uri.UnescapeDataString(uri.Segments[^1]))))
                     {
                         throw new InvalidDataException("Wikimedia a proposé une adresse non autorisée.");
                     }
@@ -198,16 +279,11 @@ namespace MolecularStructureViewer.Services
                         continue;
                     }
 
-                    if (!image && response.StatusCode == HttpStatusCode.NotFound &&
-                        uri.AbsolutePath.StartsWith("/api/rest_v1/page/summary/", StringComparison.Ordinal))
-                    {
-                        return "{}"u8.ToArray();
-                    }
-
                     response.EnsureSuccessStatusCode();
-                    if (image && response.Content.Headers.ContentType?.MediaType != "image/svg+xml")
+                    if (mime is not null && !string.Equals(response.Content.Headers.ContentType?.MediaType, mime,
+                        StringComparison.OrdinalIgnoreCase))
                     {
-                        throw new InvalidDataException("Le fichier reçu n’est pas un SVG original.");
+                        throw new InvalidDataException("Le format du fichier reçu ne correspond pas à l’original Wikimedia.");
                     }
 
                     if (response.Content.Headers.ContentLength > maximumBytes)
@@ -237,49 +313,84 @@ namespace MolecularStructureViewer.Services
             }
         }
 
-        private static IEnumerable<string> InfoboxImages(string wikitext)
+        private static IEnumerable<Illustration> InfoboxImages(string wikitext)
         {
             // Les fichiers de la section d’introduction doivent aussi figurer dans l’infobox chimique.
+            wikitext = InactiveWikitext().Replace(wikitext, "");
             var start = ChemicalInfobox().Match(wikitext);
             if (!start.Success)
             {
                 yield break;
             }
-            int depth = 0;
-            foreach (string line in wikitext[start.Index..].Split('\n'))
+            foreach (string parameter in InfoboxParameters(wikitext, start.Index + start.Length))
             {
-                if (depth == 1 && ImageParameter().Match(line) is { Success: true } match)
+                var match = ImageParameter().Match(parameter);
+                if (!match.Success)
                 {
-                    yield return match.Groups["file"].Value.Trim();
+                    continue;
                 }
-                foreach (Match delimiter in TemplateDelimiter().Matches(line))
+
+                var file = ImageValue().Match(match.Groups["value"].Value.Trim());
+                if (file.Success)
                 {
-                    depth += delimiter.Value == "{{" ? 1 : -1;
-                }
-                if (depth <= 0)
-                {
-                    yield break;
+                    ImageRole role = match.Groups["slot"].Value is "" or "1" ? ImageRole.Primary : ImageRole.Secondary;
+                    yield return new Illustration(file.Groups["file"].Value.Trim(), role);
                 }
             }
         }
 
-        private static bool MatchesTitle(string file, string title, bool requireStructuralSuffix = false)
+        private static IEnumerable<string> InfoboxParameters(string wikitext, int offset)
         {
-            string stem = RevisionSuffix().Replace(FileWords(Path.GetFileNameWithoutExtension(file)), "");
-            string canonical = FileWords(title);
-            return (!requireStructuralSuffix && string.Equals(stem, canonical, StringComparison.OrdinalIgnoreCase))
-                || new[] { " structure", " fixedstructure", " fixed structure", " skeletal", " skeletal formula",
-                        " structural formula", " 2d", " chemical structure" }
-                    .Any(suffix => string.Equals(stem, canonical + suffix, StringComparison.OrdinalIgnoreCase));
+            int templateDepth = 1;
+            int linkDepth = 0;
+            int parameterStart = -1;
+            for (var token = TemplateToken().Match(wikitext, offset); token.Success; token = token.NextMatch())
+            {
+                // Les séparateurs des modèles imbriqués et des liens ne délimitent pas les champs de l’infobox.
+                if (templateDepth == 1 && linkDepth == 0 && token.Value is "|" or "}}")
+                {
+                    if (parameterStart >= 0)
+                    {
+                        yield return wikitext[parameterStart..token.Index];
+                    }
+                    parameterStart = token.Index + token.Length;
+                    if (token.Value == "}}")
+                    {
+                        yield break;
+                    }
+                }
+
+                switch (token.Value)
+                {
+                    case "{{": templateDepth++; break;
+                    case "}}": templateDepth--; break;
+                    case "[[": linkDepth++; break;
+                    case "]]": linkDepth = Math.Max(0, linkDepth - 1); break;
+                }
+            }
         }
 
-        private static bool IsStructureDescription(string? description, string title, string file) =>
-            description is not null &&
-            (StructureDescription().IsMatch(description) &&
-                Regex.IsMatch(description, $@"(?<![\p{{L}}\d]){Regex.Escape(title)}(?![\p{{L}}\d])",
-                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant) ||
-                description.Equals(title, StringComparison.OrdinalIgnoreCase) &&
-                MatchesTitle(file, title, requireStructuralSuffix: true));
+        private static bool IsStructureImage(string? description, string title, Illustration image)
+        {
+            var planar = PlanarDescription().Match(description ?? "");
+            var otherMedia = NonSkeletalMedia().Match(description ?? "");
+            // Une mention secondaire d’un modèle 3D ne change pas le type de la formule décrite.
+            if (otherMedia.Success && (!planar.Success || otherMedia.Index < planar.Index))
+            {
+                return false;
+            }
+
+            // Le dessin vectoriel principal est désigné par l’article, même si sa fiche n’a pas de description.
+            if (image.IsSvg && image.Role == ImageRole.Primary)
+            {
+                return true;
+            }
+
+            return description is not null && (planar.Success || StructureDescription().IsMatch(description)) &&
+                (image.Role != ImageRole.Alternative || Regex.IsMatch(description,
+                    $@"(?<![\p{{L}}\d]){Regex.Escape(title)}(?![\p{{L}}\d])",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        }
 
         private static bool IsReusableLicense(string? license, string? author, string? attribution, string? licenseUrl) =>
             license is "Public domain" or "CC0" or "CC0 1.0" ||
@@ -305,12 +416,10 @@ namespace MolecularStructureViewer.Services
         private static bool IsHttpsHost(Uri uri, string host) =>
             uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0 &&
             uri.Fragment.Length == 0 && uri.Host.Equals(host, StringComparison.OrdinalIgnoreCase);
-        private static bool IsWikipediaApi(Uri uri) => IsHttpsHost(uri, "en.wikipedia.org") &&
-            (uri.AbsolutePath == "/w/api.php" || uri.AbsolutePath.StartsWith("/api/rest_v1/page/summary/", StringComparison.Ordinal));
-        private static bool IsOriginalSvg(Uri uri) => IsHttpsHost(uri, "upload.wikimedia.org") &&
-            OriginalSvgPath().IsMatch(uri.AbsolutePath);
-        private static bool TryOriginalSvg(string? text, out Uri? uri) =>
-            Uri.TryCreate(text, UriKind.Absolute, out uri) && IsOriginalSvg(uri);
+        private static bool IsWikipediaApi(Uri uri) => IsHttpsHost(uri, "en.wikipedia.org") && uri.AbsolutePath == "/w/api.php";
+        private static bool IsOriginalFile(Uri uri, string mime) => IsHttpsHost(uri, "upload.wikimedia.org") &&
+            OriginalFilePath().IsMatch(uri.AbsolutePath) &&
+            uri.AbsolutePath.EndsWith(mime == SvgMime ? ".svg" : ".png", StringComparison.OrdinalIgnoreCase);
         private static bool TryFilePage(string? text, out Uri? uri) =>
             Uri.TryCreate(text, UriKind.Absolute, out uri) &&
             (IsHttpsHost(uri, "commons.wikimedia.org") || IsHttpsHost(uri, "en.wikipedia.org")) &&
@@ -318,7 +427,6 @@ namespace MolecularStructureViewer.Services
         private static string FileKey(string file) =>
             Whitespace().Replace((file.StartsWith("File:", StringComparison.OrdinalIgnoreCase) ? file[5..] : file)
                 .Replace('_', ' ').Normalize().Trim(), " ");
-        private static string FileWords(string file) => Whitespace().Replace(FileKey(file).Replace('-', ' '), " ");
         private static bool SameFile(string file, string? other) =>
             other is not null && FileKey(file).Equals(FileKey(other), StringComparison.OrdinalIgnoreCase);
         private static JsonElement Property(JsonElement item, string key) =>
@@ -332,20 +440,37 @@ namespace MolecularStructureViewer.Services
 
         [GeneratedRegex(@"\s+")] private static partial Regex Whitespace();
         [GeneratedRegex(@"<[^>]*>")] private static partial Regex HtmlTag();
-        [GeneratedRegex(@"\A/wikipedia/(?:commons|en)/[0-9a-f]/[0-9a-f]{2}/[^/]+\.svg\z", RegexOptions.IgnoreCase)]
-        private static partial Regex OriginalSvgPath();
-        [GeneratedRegex(@"^[ \t]*\{\{[ \t]*(?:infobox[ _]+drug|drugbox|chembox|infobox[ _]+chemical)\b",
-            RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+        [GeneratedRegex(@"\A/wikipedia/(?:commons|en)/[0-9a-f]/[0-9a-f]{2}/[^/]+\.(?:svg|png)\z", RegexOptions.IgnoreCase)]
+        private static partial Regex OriginalFilePath();
+        [GeneratedRegex(@"<!--[\s\S]*?-->|<nowiki\b[^>]*>[\s\S]*?</nowiki\s*>",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+        private static partial Regex InactiveWikitext();
+        [GeneratedRegex(@"\{\{\s*(?:infobox[ _]+drug|drugbox|chembox|infobox[ _]+chemical)(?=\s*[|}])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
         private static partial Regex ChemicalInfobox();
-        [GeneratedRegex(@"^[ \t]*\|[ \t]*(?:image(?:file)?(?:[0-9]+|[lr])?)[ \t]*=[ \t]*(?<file>[^\[\]{}|<>\r\n]+?\.svg)[ \t\r]*$",
+        [GeneratedRegex(@"\A\s*image(?:file)?(?<slot>[lr][0-9]*|[0-9]+[lr]?)?\s*=\s*(?<value>[\s\S]*)\z",
             RegexOptions.IgnoreCase)]
         private static partial Regex ImageParameter();
-        [GeneratedRegex(@"\{\{|\}\}")] private static partial Regex TemplateDelimiter();
-        [GeneratedRegex(@" v(?:ersion)?[ .]*[0-9]+(?:\.[0-9]+)*\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-        private static partial Regex RevisionSuffix();
-        [GeneratedRegex(@"\b(?:skeletal formula|structural formula|chemical structure|2d structure|structure of)\b",
+        [GeneratedRegex(@"\A(?:\[\[[ \t]*)?(?:(?:file|image):[ \t]*)?(?<file>[^\[\]{}|<>\r\n]+?\.(?:svg|png))[ \t]*(?=\||\]\]|<!--|\z)",
+            RegexOptions.IgnoreCase)]
+        private static partial Regex ImageValue();
+        [GeneratedRegex(@"\{\{|\}\}|\[\[|\]\]|\|")] private static partial Regex TemplateToken();
+        [GeneratedRegex(@"\b(?:skeletal|structural|chemical|2[ -]?d) (?:formula(?:e|s)?|structures?|diagrams?)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        private static partial Regex PlanarDescription();
+        [GeneratedRegex(@"\bstructures? of\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
         private static partial Regex StructureDescription();
+        [GeneratedRegex(@"\b(?:3[ -]?d|ball[ -]and[ -]stick|space[ -]?fill(?:ing)?|crystal structures?|photographs?)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+        private static partial Regex NonSkeletalMedia();
+
+        private enum ImageRole { Primary, Secondary, Alternative }
+
+        private readonly record struct Illustration(string FileName, ImageRole Role)
+        {
+            public bool IsSvg => FileName.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     internal sealed class WikipediaSearchException(string message) : Exception(message);

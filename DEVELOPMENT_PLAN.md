@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Créer une application Windows en C# et WinForms capable de rechercher deux molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 utilise les SVG originaux de Wikipédia anglophone ; la génération locale RDKit et le mode hybride sont prévus pour la V0.2.
+Créer une application Windows en C# et WinForms capable de rechercher deux molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 privilégie les SVG originaux de Wikipédia anglophone et peut afficher le PNG original de Wikimedia en secours. La génération locale RDKit et le mode hybride sont prévus pour la V0.2.
 
 La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité, de 3D, d'historique et de stockage sont hors périmètre pour l'instant.
 
@@ -160,7 +160,7 @@ La V0.1.7 utilise exclusivement Wikipédia en anglais pour les représentations 
 
 Les étapes V0.1.1 à V0.1.5 conservent leur historique et leurs validations : leurs mentions du PNG décrivent l'ancien pipeline. À partir de la V0.1.7, aucun téléchargement PNG PubChem ne doit intervenir dans le parcours de visualisation. Conserver le code historique de PubChem qui reste utile, sans régression ni suppression injustifiée ; il ne sert pas de secours pour les images dans cette version.
 
-Le SVG original est la source de référence. Seuls des Bitmaps temporaires générés en mémoire pour WinForms sont autorisés ; pas de conversion PNG persistante, ni d'image raster téléchargée comme substitut.
+Le SVG original est la source de référence. En l'absence de SVG confirmé, le PNG original associé à l'infobox peut servir à l'affichage après vérification sur Wikimedia. Les deux formats sont rendus en mémoire dans WinForms. L'export SVG est réservé aux fichiers vectoriels validés.
 
 ### V0.1.7.1 — Vérification de l'API et des images
 
@@ -189,24 +189,36 @@ Sondage des huit titres de référence sur Wikipédia EN. Le champ `originalimag
 - [x] Rechercher par titre anglais fourni par l'utilisateur (ex. Diazepam, Caffeine, Oxazepam). Nettoyer les espaces et appliquer `Uri.EscapeDataString()` même avec les noms anglais. L'interface reste en français.
 - [x] Gérer les titres redirigés, les homonymes, les pages de désambiguïsation, les articles absents et les images absentes. Ne pas assimiler automatiquement une page quelconque à une molécule.
 - [x] Récupérer l'URL du fichier original, son nom, sa page de provenance et les informations de licence/auteur nécessaires à l'attribution (via `imageinfo` lorsque nécessaire).
-- [x] Privilégier un SVG de formule topologique 2D correspondant exactement à l'identité de la molécule (sels, stéréoisomères et noms proches inclus). Utiliser le contexte de l'article, les légendes et métadonnées du fichier ; le seul suffixe .svg ou le nom du fichier ne suffit pas à garantir la justesse chimique.
-- [x] Ne pas afficher comme structure confirmée une image dont l'identité ou la nature est incertaine. Si aucune formule topologique SVG adéquate n'est disponible, afficher un message explicite, conserver l'ancien résultat et ne pas basculer sur PubChem PNG ou RDKit.
+- [x] Privilégier le SVG de formule topologique 2D désigné par l'infobox chimique de l'article. Utiliser le rôle de l'image dans l'infobox et les métadonnées Wikimedia pour sélectionner une illustration, en conservant les indications sur les sels et stéréoisomères présentes dans le dessin original.
+- [x] Ne pas afficher comme structure confirmée une image dont l'identité ou la nature est incertaine. Chercher un PNG d'origine Wikimedia confirmé si aucun SVG adéquat n'est disponible. Si les deux formats échouent, afficher un message explicite et conserver l'ancien résultat. Le parcours utilise les sources Wikipédia et Wikimedia.
 - [x] Respecter les limites de requêtes et les conditions de réutilisation de Wikimedia.
+
+Le parcours courant résout le titre de l'article et lit l'infobox avec l'API Action de Wikipédia. L'application essaie en premier le SVG du champ principal de l'infobox, puis les autres SVG associés à celle-ci. Une illustration secondaire ou un PNG doit être décrit comme une formule topologique. Un SVG principal peut être retenu avec une description absente ou succincte. Les métadonnées qui désignent une photo ou un modèle 3D écartent le fichier.
+
+L'infobox peut commencer sur la même ligne qu'un autre modèle ou qu'un commentaire. Ses champs image sont lus à la profondeur du modèle, avec prise en charge des variantes indexées gauche et droite. La référence à un modèle 3D dans la description d'une formule 2D peut désigner une autre illustration.
+
+Si la recherche exacte ne trouve aucun article, le service peut reprendre une suggestion Wikipédia dont seule la casse diffère du nom saisi. Le titre retrouvé passe ensuite par le même contrôle des redirections et de la désambiguïsation.
 
 ### V0.1.7.3 — Modèle et validation du SVG
 
 - [x] Adapter `Models/Molecule.cs` avec `string? SvgContent`, le titre anglais résolu et les métadonnées de provenance (URL de l'article, URL du fichier, auteur/licence/attribution si disponibles). Conserver les métadonnées existantes utiles, sans exiger un CID pour une recherche Wikipédia.
-- [x] Retirer le stockage PNG du nouveau parcours de visualisation ; ne pas stocker de Bitmap dans le modèle de données.
-- [x] Télécharger uniquement des SVG originaux provenant de domaines Wikimedia autorisés, y compris après redirection. Vérifier le type de contenu et la validité du document XML/SVG, pas seulement l'extension.
-- [x] Limiter la taille des téléchargements et utiliser un traitement XML sûr. Ignorer les déclarations DTD sans développer leurs entités ni résoudre de ressources externes. Refuser les scripts, références externes, événements actifs et SVG contenant des images raster incorporées.
+- [x] Conserver les octets du PNG de secours dans le champ `StructureImage` du modèle et réserver les Bitmaps à l'affichage.
+- [x] Télécharger les originaux SVG ou PNG depuis les domaines Wikimedia autorisés, y compris après redirection. Vérifier le type de contenu et valider le SVG ou le PNG selon son format.
+- [x] Limiter la taille des téléchargements et utiliser un traitement XML sûr. Ignorer les déclarations DTD sans développer leurs entités ni résoudre de ressources externes. Refuser les scripts, les références externes et les événements actifs. Réserver le rendu vectoriel aux SVG composés de tracés autorisés.
 - [x] Privilégier les formules topologiques monochromes et conserver les orientations originales. Ne pas recolorer, pivoter arbitrairement, redessiner ou modifier les éléments chimiques. Signaler une représentation non conforme au style souhaité au lieu de promettre que toutes les images Wikipédia sont en noir et blanc.
 - [x] Conserver le SVG original validé comme source exportable, ainsi que son attribution. Ne pas modifier son viewBox, ses tracés ou ses labels chimiques.
 
-Flux cible : nom anglais → Wikipédia EN → métadonnées/média Wikimedia → SVG original validé → affichage WinForms ou export SVG.
+Flux cible : nom anglais → Wikipédia EN → métadonnées Wikimedia → SVG original validé ou PNG de secours → affichage WinForms. Un SVG validé peut aussi être exporté.
 
-La sélection requiert une infobox chimique et un SVG associé au titre résolu. Un nom de fichier qui identifie explicitement la formule accepte une description Wikimedia réduite au nom exact de la molécule, même si le fichier porte un suffixe de version. Le flunitrazolam et l'alprazolam ont été affichés dans les deux panneaux puis exportés avec leur attribution. La déclaration DTD de l'alprazolam est ignorée à la lecture et retirée de l'export. Les SVG en ISO-8859-1 sont exportés en UTF-8 avec la déclaration XML correspondante.
+Le flunitrazolam et l'alprazolam ont été affichés dans les deux panneaux puis exportés avec leur attribution. La déclaration DTD de l'alprazolam est ignorée à la lecture et retirée de l'export. Les SVG en ISO-8859-1 sont exportés en UTF-8 avec la déclaration XML correspondante.
 
-Les feuilles de style internes peuvent définir des classes avec des propriétés de tracé locales. Les imports, les URL et les propriétés hors liste sont refusés. Le fichier `U-47700_fixedstructure.svg` a été affiché et exporté avec ses styles et son attribution.
+Les essais sous Windows ont confirmé l'affichage de `6-monoacetylmorphine2DCSD.svg`, dont la fiche Wikimedia est dépourvue de description, et de `Methadone enantiomers labelled.svg`, qui présente les deux énantiomères. L'export de la méthadone conserve les 66 tracés, les deux libellés et la notice d'attribution. Les essais simulés ont aussi couvert les noms sans rapport avec le titre de l'article et la sélection d'une autre illustration lorsque le premier SVG est inutilisable.
+
+Les feuilles de style internes peuvent cibler des classes ou des types d'éléments simples avec des propriétés de tracé et de texte. Les motifs, marqueurs, découpes et instances de symboles ou de texte peuvent référencer des éléments du même SVG, avec contrôle du type des cibles, des cycles et du coût d'expansion. Les métadonnées passives usuelles des éditeurs sont préservées à l'export.
+
+Si le SVG de l'infobox intègre une image, le service peut essayer le fichier Wikimedia qui porte exactement le titre de l'article. Ce fichier doit satisfaire aux mêmes contrôles de provenance, de description, de licence et de contenu vectoriel. Les découpes SVG peuvent référencer une définition locale composée de formes simples. Pour Isopropylphenidate, WinForms a affiché le dessin vectoriel de remplacement et l'a exporté avec ses 38 tracés, ses 10 découpes et la notice d'attribution.
+
+Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un dernier recours pour l'affichage. Le PNG extrait est vérifié puis affiché avec le lien vers le fichier Wikimedia d'origine. Le mode PNG désactive l'export SVG. Les métadonnées passives BKChem sont préservées lorsque le fichier contient un dessin vectoriel valide.
 
 ### V0.1.7.4 — Affichage WinForms et export
 
@@ -215,14 +227,19 @@ Les feuilles de style internes peuvent définir des classes avec des propriété
 - [x] Réutiliser le SVG chargé, régénérer le Bitmap uniquement lorsque la taille utile ou le contenu change, avec une temporisation de redimensionnement d'environ 150 ms si nécessaire.
 - [x] Libérer correctement l'ancien Bitmap et les ressources GDI+ ; prévenir les résultats obsolètes, respecter le thread UI et annuler les opérations à la fermeture.
 - [x] Conserver la recherche indépendante des deux panneaux, les états de chargement, la touche Entrée et les messages d'erreur.
+- [x] Ajouter une commande **Aide** dans la barre d'outils pour expliquer la recherche par nom anglais, les formats d'image et l'export.
 - [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
-- [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Désactiver l'export sans structure valide.
+- [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Activer l'export lorsque le panneau affiche un SVG validé.
 - [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
 - [x] Préserver le Designer WinForms. Une échelle chimique commune (longueur des liaisons entre dessins de sources différentes) et l'alignement automatique ne sont pas garantis par les SVG Wikipédia ; les reporter à la V0.2.
 
 Sous Windows, le diazépam et l'aspirine ont été affichés simultanément, puis exportés avec leur notice d'attribution. Le lorazépam a aussi été affiché et exporté. Les trois exports ont été ouverts dans Inkscape 1.4.4 et les objets vectoriels ont été retrouvés. Des essais simulés ont confirmé le refus des redirections externes, la régénération des bitmaps au redimensionnement, l'annulation à la fermeture et la conservation des deux images après échec. Le concepteur Visual Studio a affiché les deux panneaux et leurs commandes SVG.
 
 Le titre de chaque panneau reprend le nom de la structure affichée. Un échec conserve le titre et l'image précédents.
+
+L'ouverture de l'aide a été vérifiée sous Windows avec le bouton de la barre d'outils et la touche **F1** depuis chacun des champs de recherche. Les deux panneaux restent visibles à la taille minimale de la fenêtre.
+
+L'essai WinForms avec Methoxyqualone a affiché le PNG original de Wikimedia (1 100 × 717) avec le lien de provenance. Le bouton d'export est devenu indisponible pour le PNG. Après une recherche introuvable, le PNG est resté affiché et le chargement d'Isopropylphenidate a réactivé l'export SVG. La caféine est restée en place dans le second panneau.
 
 ### V0.1.7.5 — Tests et validation
 
@@ -233,8 +250,14 @@ Le titre de chaque panneau reprend le nom de la structure affichée. Un échec c
 - [ ] Vérifier la conservation du dernier résultat en cas d'échec et l'indépendance des recherches simultanées.
 - [ ] Vérifier le redimensionnement, les proportions, le DPI et la libération des ressources graphiques.
 - [ ] Exporter les deux structures et vérifier dans Inkscape leur contenu vectoriel et leur attribution.
-- [ ] Vérifier qu'aucun téléchargement de PNG ni appel RDKit ne se produit dans le parcours V0.1.7.
+- [ ] Vérifier la priorité des SVG et le repli limité aux PNG d'origine Wikimedia confirmés. Vérifier que le parcours V0.1.7 utilise les sources Wikipédia et Wikimedia.
 - [ ] Documenter les tests réellement exécutés ; distinguer la compilation/tests automatisés possibles dans Codex Cloud de la validation graphique à effectuer sous Windows.
+
+Une campagne ciblée sous Windows sur 200 molécules psychoactives a confirmé 180 affichages avec export SVG et 2 affichages PNG. Les 18 échecs recensés concernent la reconnaissance de certaines infobox, la validation des SVG, un SVG contenant une image raster et une description de fichier qui mentionne un autre dessin en 3D. La conservation de l'état des panneaux a été vérifiée sur les 200 entrées.
+
+Après correction, les 18 cas ont été affichés et exportés en SVG. Le même corpus de 200 noms a donné 198 SVG et 2 PNG. Le corpus étendu, constitué des 200 noms d'origine et de 200 nouveaux noms, a donné 387 SVG, 8 PNG et 5 échecs. Deux des cinq recherches ont abouti lors d'un contrôle complémentaire avec la capitalisation exacte des titres Wikipédia. Les exports SVG, le bouton d'export des PNG et la conservation de l'état des panneaux ont été vérifiés dans les deux campagnes.
+
+Les cinq échecs du corpus étendu ont ensuite été rejoués dans WinForms avec les saisies initiales. Les deux titres sensibles à la casse et Nabitan ont été affichés et exportés en SVG. Trefentanil et Spiradoline ont été affichés en PNG avec leur source Wikimedia. Les essais ont également confirmé la priorité du SVG de remplacement pour Isopropylphenidate et Lemborexant.
 
 Critère global : deux formules topologiques 2D SVG originales de Wikipédia anglophone affichables côte à côte et exportables dans Inkscape. En l'absence de dessin approprié, expliquer l'indisponibilité plutôt que d'afficher un média incorrect. Aucune génération chimique locale ni bascule hybride dans cette version.
 

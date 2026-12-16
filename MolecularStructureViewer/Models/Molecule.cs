@@ -5,7 +5,7 @@ namespace MolecularStructureViewer.Models
     /// </summary>
     /// <param name="CID">Identifiant disponible pour un résultat PubChem.</param>
     /// <param name="Name">Nom utilisé pour la recherche, sans les espaces de début et de fin.</param>
-    /// <param name="StructureImage">PNG du parcours historique PubChem.</param>
+    /// <param name="StructureImage">PNG du parcours historique PubChem ou du repli Wikimedia.</param>
     /// <param name="MatchCount">Nombre de correspondances pour ce nom.</param>
     public sealed record Molecule(int? CID, string Name, byte[]? StructureImage, int MatchCount)
     {

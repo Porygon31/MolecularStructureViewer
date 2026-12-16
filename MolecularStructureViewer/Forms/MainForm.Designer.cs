@@ -33,10 +33,13 @@ namespace MolecularStructureViewer.Forms
             comparisonLayout = new TableLayoutPanel();
             leftMoleculeViewer = new MoleculeViewer();
             rightMoleculeViewer = new MoleculeViewer();
+            mainToolStrip = new ToolStrip();
+            helpButton = new ToolStripButton();
             statusStrip = new StatusStrip();
             applicationStatusLabel = new ToolStripStatusLabel();
             sourceStatusLabel = new ToolStripStatusLabel();
             comparisonLayout.SuspendLayout();
+            mainToolStrip.SuspendLayout();
             statusStrip.SuspendLayout();
             SuspendLayout();
 
@@ -64,6 +67,19 @@ namespace MolecularStructureViewer.Forms
             rightMoleculeViewer.TabIndex = 1;
             rightMoleculeViewer.Title = "Molécule B";
 
+            mainToolStrip.Dock = DockStyle.Top;
+            mainToolStrip.GripStyle = ToolStripGripStyle.Hidden;
+            mainToolStrip.Items.AddRange(new ToolStripItem[] { helpButton });
+            mainToolStrip.Name = "mainToolStrip";
+
+            helpButton.AccessibleName = "Aide";
+            helpButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            helpButton.Name = "helpButton";
+            helpButton.Padding = new Padding(6, 0, 6, 0);
+            helpButton.Text = "Aide";
+            helpButton.ToolTipText = "Afficher l’aide (F1)";
+            helpButton.Click += HelpButton_Click;
+
             statusStrip.Dock = DockStyle.Bottom;
             statusStrip.Items.AddRange(new ToolStripItem[] { applicationStatusLabel, sourceStatusLabel });
             statusStrip.Name = "statusStrip";
@@ -82,10 +98,13 @@ namespace MolecularStructureViewer.Forms
             ClientSize = new Size(1184, 711);
             Controls.Add(comparisonLayout);
             Controls.Add(statusStrip);
+            Controls.Add(mainToolStrip);
             MinimumSize = new Size(640, 420);
             Name = "MainForm";
             Text = "MolecularStructureViewer";
             comparisonLayout.ResumeLayout(false);
+            mainToolStrip.ResumeLayout(false);
+            mainToolStrip.PerformLayout();
             statusStrip.ResumeLayout(false);
             statusStrip.PerformLayout();
             ResumeLayout(false);
@@ -97,6 +116,8 @@ namespace MolecularStructureViewer.Forms
         private TableLayoutPanel comparisonLayout;
         private MoleculeViewer leftMoleculeViewer;
         private MoleculeViewer rightMoleculeViewer;
+        private ToolStrip mainToolStrip;
+        private ToolStripButton helpButton;
         private StatusStrip statusStrip;
         private ToolStripStatusLabel applicationStatusLabel;
         private ToolStripStatusLabel sourceStatusLabel;

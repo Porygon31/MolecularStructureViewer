@@ -1,1 +1,58 @@
 # MolecularStructureViewer
+
+MolecularStructureViewer est une application Windows en C# et WinForms pour comparer deux structures moléculaires 2D côte à côte. Chaque panneau recherche une molécule dans Wikipédia en anglais et affiche une illustration originale de Wikimedia. Les dessins vectoriels peuvent être exportés avec leur attribution.
+
+## Démarrage rapide
+
+Installez le SDK .NET 10 pour Windows et prévoyez une connexion Internet pour restaurer les dépendances et effectuer les recherches. Avec Git et PowerShell, exécutez les commandes suivantes. [Télécharger le SDK .NET 10](https://dotnet.microsoft.com/fr-fr/download/dotnet/10.0)
+
+```powershell
+git clone https://github.com/Porygon31/MolecularStructureViewer.git
+cd MolecularStructureViewer
+dotnet run --project .\MolecularStructureViewer\MolecularStructureViewer.csproj
+```
+
+Avec Visual Studio 2026 et la charge de travail **Développement .NET Desktop**, ouvrez [MolecularStructureViewer.slnx](MolecularStructureViewer.slnx) et appuyez sur **F5**.
+
+## Comparer et exporter des structures
+
+Cliquez sur **Aide** dans la barre d’outils ou appuyez sur **F1** pour retrouver les règles de recherche et d’export.
+
+1. Saisissez un nom anglais dans chaque panneau, par exemple `caffeine` et `aspirin`, puis appuyez sur **Entrée** ou cliquez sur **Rechercher**. Si la recherche exacte échoue, l’application peut retrouver la casse du même titre Wikipédia.
+2. Lancez une autre recherche dans le panneau de votre choix. Une recherche infructueuse conserve la dernière structure affichée dans ce panneau.
+3. Cliquez sur **Wikimedia · fichier et licence** pour consulter la fiche du média affiché.
+4. Cliquez sur **Exporter SVG…** lorsque le panneau affiche un dessin vectoriel. L’application enregistre le fichier `.svg` et une notice `.svg.attribution.txt` contenant la provenance, l’auteur si disponible et la licence indiquée par Wikimedia. Conservez les deux fichiers ensemble si vous partagez l’export.
+
+## Formats pris en charge
+
+| Format | Comportement |
+| --- | --- |
+| **SVG** | Format prioritaire. L’application peut rechercher un autre original vectoriel si le SVG de l’article encapsule une image. C’est le cas d’`isopropylphenidate`. |
+| **PNG** | En secours, l’application peut afficher un PNG original de l’infobox ou extraire le PNG unique d’un conteneur SVG simple. Le panneau affiche la mention **PNG**, conserve le lien vers la source Wikimedia et désactive **Exporter SVG…**. |
+
+L’application cherche d’abord dans l’infobox chimique de l’article, y compris dans ses groupes d’images gauche et droite. Un SVG désigné comme dessin principal peut être affiché même si son nom diffère du titre ou si sa fiche ne contient pas de description. Les illustrations secondaires et les PNG doivent être décrits comme des dessins de structure. Chaque fichier est contrôlé à partir de sa provenance, de son format et de ses conditions de réutilisation.
+
+Le rendu SVG prend en charge les motifs, les flèches et les symboles qui utilisent des références locales au dessin. Les styles de tracé et de texte peuvent cibler des classes ou des types d’éléments simples. Les proportions de chaque illustration sont conservées.
+
+## Compiler la solution
+
+Depuis la racine du dépôt, lancez la compilation Release.
+
+```powershell
+dotnet build .\MolecularStructureViewer.slnx --configuration Release
+```
+
+L’exécutable se trouve dans `MolecularStructureViewer\bin\Release\net10.0-windows\MolecularStructureViewer.exe`.
+
+## Organisation du code
+
+| Rôle | Fichiers |
+| --- | --- |
+| Fenêtre principale et panneaux réutilisables | [MainForm.cs](MolecularStructureViewer/Forms/MainForm.cs), [MoleculeViewer.cs](MolecularStructureViewer/Controls/MoleculeViewer.cs) |
+| Recherche de l’article et récupération du média Wikimedia | [WikipediaService.cs](MolecularStructureViewer/Services/WikipediaService.cs) |
+| Validation et rendu des illustrations | [SvgValidation.cs](MolecularStructureViewer/Services/SvgValidation.cs), [SvgPreview.cs](MolecularStructureViewer/Services/SvgPreview.cs), [PngPreview.cs](MolecularStructureViewer/Services/PngPreview.cs) |
+| Export du dessin vectoriel et de sa notice | [SvgExport.cs](MolecularStructureViewer/Services/SvgExport.cs) |
+
+Les deux panneaux travaillent indépendamment et partagent le même service Wikipédia. Le rendu vectoriel utilise [SVG.NET 3.4.8](https://www.nuget.org/packages/Svg/3.4.8).
+
+La génération locale de structures avec RDKit et l’alignement automatique sont prévus dans la V0.2. Les étapes terminées, les vérifications et les travaux prévus figurent dans le [plan de développement](DEVELOPMENT_PLAN.md).

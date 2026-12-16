@@ -108,8 +108,9 @@ namespace MolecularStructureViewer.Controls
                 Size initialArea = area.Width > 1 && area.Height > 1 ? area : new Size(300, 300);
                 var (newPreview, image) = await Task.Run(() =>
                 {
-                    var newPreview = new SvgPreview(molecule.SvgContent!);
-                    return (newPreview, newPreview.Draw(initialArea));
+                    var newPreview = molecule.SvgContent is { } content ? new SvgPreview(content) : null;
+                    Bitmap image = newPreview?.Draw(initialArea) ?? PngPreview.Decode(molecule.StructureImage);
+                    return (newPreview, image);
                 }, search.Token);
                 if (activeSearch != search)
                 {
@@ -122,10 +123,12 @@ namespace MolecularStructureViewer.Controls
                 preview = newPreview;
                 renderedArea = initialArea;
                 Title = molecule.WikipediaTitle ?? molecule.Name;
-                displayedStructureLabel.Text = $"Structure affichée : {Title}";
+                bool isSvg = newPreview is not null;
+                displayedStructureLabel.Text = $"Structure affichée : {Title}{(isSvg ? "" : " · PNG")}";
                 sourceLink.Enabled = true;
-                exportButton.Enabled = true;
-                statusLabel.Text = molecule.UsesColor ? "Le SVG d’origine contient des couleurs." : "Structure chargée.";
+                exportButton.Enabled = isSvg;
+                statusLabel.Text = !isSvg ? "Export SVG indisponible pour cette image."
+                    : molecule.UsesColor ? "Le SVG d’origine contient des couleurs." : "Structure chargée.";
                 ScheduleResize();
             }
             catch (Exception exception) when (GetSearchErrorMessage(exception) is { } message)
@@ -231,7 +234,7 @@ namespace MolecularStructureViewer.Controls
 
         private void ExportButton_Click(object? sender, EventArgs e)
         {
-            if (displayedMolecule?.WikimediaSource is not { } source)
+            if (displayedMolecule is not { SvgContent: not null, WikimediaSource: { } source })
             {
                 return;
             }
