@@ -4,7 +4,7 @@
 
 Créer une application Windows en C# et WinForms capable de rechercher deux molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 privilégie les SVG originaux de Wikipédia anglophone et peut afficher le PNG original de Wikimedia en secours. La génération locale RDKit et le mode hybride sont prévus pour la V0.2.
 
-La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité, de 3D, d'historique et de stockage sont hors périmètre pour l'instant.
+La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité, de 3D et d'historique persistant sont hors périmètre pour l'instant.
 
 ## Environnement
 
@@ -188,6 +188,7 @@ Sondage des huit titres de référence sur Wikipédia EN. Le champ `originalimag
 - [x] Créer `Services/WikipediaService.cs` ; réutiliser un HttpClient, des requêtes asynchrones HTTPS, CancellationToken, des délais d'attente et un User-Agent explicite identifiant l'application avec un moyen de contact (par exemple le lien du dépôt).
 - [x] Rechercher par titre anglais fourni par l'utilisateur (ex. Diazepam, Caffeine, Oxazepam). Nettoyer les espaces et appliquer `Uri.EscapeDataString()` même avec les noms anglais. L'interface reste en français.
 - [x] Gérer les titres redirigés, les homonymes, les pages de désambiguïsation, les articles absents et les images absentes. Ne pas assimiler automatiquement une page quelconque à une molécule.
+- [x] Proposer jusqu'à cinq titres distincts de Wikipédia EN en cas de recherche infructueuse. Suivre les redirections, respecter le classement de Wikipédia et retenir les articles avec une infobox chimique.
 - [x] Récupérer l'URL du fichier original, son nom, sa page de provenance et les informations de licence/auteur nécessaires à l'attribution (via `imageinfo` lorsque nécessaire).
 - [x] Privilégier le SVG de formule topologique 2D désigné par l'infobox chimique de l'article. Utiliser le rôle de l'image dans l'infobox et les métadonnées Wikimedia pour sélectionner une illustration, en conservant les indications sur les sels et stéréoisomères présentes dans le dessin original.
 - [x] Ne pas afficher comme structure confirmée une image dont l'identité ou la nature est incertaine. Chercher un PNG d'origine Wikimedia confirmé si aucun SVG adéquat n'est disponible. Si les deux formats échouent, afficher un message explicite et conserver l'ancien résultat. Le parcours utilise les sources Wikipédia et Wikimedia.
@@ -198,6 +199,8 @@ Le parcours courant résout le titre de l'article et lit l'infobox avec l'API Ac
 L'infobox peut commencer sur la même ligne qu'un autre modèle ou qu'un commentaire. Ses champs image sont lus à la profondeur du modèle, avec prise en charge des variantes indexées gauche et droite. La référence à un modèle 3D dans la description d'une formule 2D peut désigner une autre illustration.
 
 Si la recherche exacte ne trouve aucun article, le service peut reprendre une suggestion Wikipédia dont seule la casse diffère du nom saisi. Le titre retrouvé passe ensuite par le même contrôle des redirections et de la désambiguïsation.
+
+Pour un article introuvable, ambigu ou sans formule confirmée, le service interroge `generator=prefixsearch` avec les redirections et les modèles d'infobox. Il retient les cinq premiers titres chimiques distincts dans l'ordre de pertinence de Wikipédia, ou moins si nécessaire. L'utilisateur choisit le titre avant que l'application vérifie et charge son illustration.
 
 ### V0.1.7.3 — Modèle et validation du SVG
 
@@ -228,6 +231,8 @@ Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un derni
 - [x] Libérer correctement l'ancien Bitmap et les ressources GDI+ ; prévenir les résultats obsolètes, respecter le thread UI et annuler les opérations à la fermeture.
 - [x] Conserver la recherche indépendante des deux panneaux, les états de chargement, la touche Entrée et les messages d'erreur.
 - [x] Ajouter une commande **Aide** dans la barre d'outils pour expliquer la recherche par nom anglais, les formats d'image et l'export.
+- [x] Ajouter **Aide → Log** pour afficher les recherches des deux panneaux pendant la session, avec l'heure, l'état et un texte rouge en cas d'échec.
+- [x] Ouvrir les suggestions dans une fenêtre indépendante et relancer le titre choisi dans le panneau d'origine. Vérifier la fermeture, les recherches simultanées et le journal.
 - [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
 - [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Activer l'export lorsque le panneau affiche un SVG validé.
 - [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
@@ -237,7 +242,11 @@ Sous Windows, le diazépam et l'aspirine ont été affichés simultanément, pui
 
 Le titre de chaque panneau reprend le nom de la structure affichée. Un échec conserve le titre et l'image précédents.
 
-L'ouverture de l'aide a été vérifiée sous Windows avec le bouton de la barre d'outils et la touche **F1** depuis chacun des champs de recherche. Les deux panneaux restent visibles à la taille minimale de la fenêtre.
+Le mode d'emploi s'ouvre depuis **Aide** et avec **F1** depuis chacun des champs de recherche. Les deux panneaux restent visibles à la taille minimale de la fenêtre.
+
+Le journal reste accessible pendant les recherches et conserve les entrées si sa fenêtre est fermée puis rouverte. Un essai WinForms avec des réponses Wikimedia simulées a confirmé l'ordre des recherches simultanées, le marquage en rouge d'un échec réseau et d'un échec de décodage PNG, ainsi que la conservation de la dernière structure après l'erreur.
+
+Dans WinForms avec Wikipédia en direct, `Methiodone` a chargé directement le SVG d'`IC-26`. La saisie `methiodon` a proposé cinq titres avec `IC-26` en tête. La validation par Entrée a affiché sa structure dans le panneau d'origine et ajouté une recherche au journal. La saisie `diazpeam` a proposé `Diazepam`. Les essais simulés ont couvert deux fenêtres simultanées, l'annulation, une liste vide et l'indisponibilité des suggestions.
 
 L'essai WinForms avec Methoxyqualone a affiché le PNG original de Wikimedia (1 100 × 717) avec le lien de provenance. Le bouton d'export est devenu indisponible pour le PNG. Après une recherche introuvable, le PNG est resté affiché et le chargement d'Isopropylphenidate a réactivé l'export SVG. La caféine est restée en place dans le second panneau.
 

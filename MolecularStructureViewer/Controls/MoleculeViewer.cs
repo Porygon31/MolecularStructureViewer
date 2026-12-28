@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Xml;
+using MolecularStructureViewer.Forms;
 using MolecularStructureViewer.Models;
 using MolecularStructureViewer.Services;
 
@@ -13,6 +14,7 @@ namespace MolecularStructureViewer.Controls
     public partial class MoleculeViewer : UserControl
     {
         private CancellationTokenSource? activeSearch;
+        private SearchSuggestionsForm? suggestionsForm;
         private string? lastSearchName;
         private readonly System.Windows.Forms.Timer resizeTimer = new() { Interval = 150 };
         private Molecule? displayedMolecule;
@@ -23,9 +25,13 @@ namespace MolecularStructureViewer.Controls
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal WikipediaService? SearchService { get; set; }
 
+        internal event Action<string>? SearchStarted;
+        internal event Action<string?>? SearchCompleted;
+
         public MoleculeViewer()
         {
             InitializeComponent();
+            searchTextBox.TextChanged += (_, _) => suggestionsForm?.Close();
             resizeTimer.Tick += ResizeTimer_Tick;
             structurePictureBox.SizeChanged += (_, _) => ScheduleResize();
         }
@@ -48,6 +54,7 @@ namespace MolecularStructureViewer.Controls
                 var search = activeSearch;
                 activeSearch = null;
                 search?.Cancel();
+                suggestionsForm?.Close();
                 preview = null;
                 displayedMolecule = null;
                 resizeTimer.Dispose();
@@ -86,8 +93,11 @@ namespace MolecularStructureViewer.Controls
                 return;
             }
 
+            suggestionsForm?.Close();
             using var search = new CancellationTokenSource();
             activeSearch = search;
+            string? error = null;
+            WikipediaNoResultException? noResult = null;
             try
             {
                 searchButton.Enabled = false;
@@ -98,6 +108,7 @@ namespace MolecularStructureViewer.Controls
 
                 lastSearchName = name;
                 SetSearchStatus("Recherche en cours…", name);
+                SearchStarted?.Invoke(name);
                 var molecule = await service.SearchMoleculeAsync(name, search.Token);
                 if (activeSearch != search)
                 {
@@ -133,10 +144,14 @@ namespace MolecularStructureViewer.Controls
             }
             catch (Exception exception) when (GetSearchErrorMessage(exception) is { } message)
             {
-                if (activeSearch == search)
+                if (activeSearch != search)
                 {
-                    SetSearchStatus(message, name);
+                    return;
                 }
+
+                error = message;
+                noResult = exception as WikipediaNoResultException;
+                SetSearchStatus(message, name);
             }
             finally
             {
@@ -146,6 +161,39 @@ namespace MolecularStructureViewer.Controls
                     searchButton.Enabled = true;
                 }
             }
+
+            // Le chargement n’est terminé qu’après le rendu de l’image dans le panneau.
+            SearchCompleted?.Invoke(error);
+            if (noResult is not null && searchTextBox.Text.Trim() == name)
+            {
+                ShowSuggestions(service, name, noResult.ArticleTitle);
+            }
+        }
+
+        private void ShowSuggestions(WikipediaService service, string name, string? failedTitle)
+        {
+            var window = new SearchSuggestionsForm(service, name, failedTitle);
+            suggestionsForm = window;
+            window.FormClosed += (_, _) =>
+            {
+                suggestionsForm = null;
+                if (window.SelectedTitle is { } title)
+                {
+                    // La sélection emprunte le même parcours que la saisie manuelle, journal compris.
+                    searchTextBox.Text = title;
+                    searchButton.PerformClick();
+                }
+            };
+
+            // Chaque fenêtre se place sur son panneau, sans bloquer l’autre recherche.
+            var bounds = RectangleToScreen(ClientRectangle);
+            var area = Screen.FromControl(this).WorkingArea;
+            int x = bounds.Left + (bounds.Width - window.Width) / 2;
+            int y = bounds.Top + (bounds.Height - window.Height) / 2;
+            window.Location = new Point(
+                Math.Max(area.Left, Math.Min(x, area.Right - window.Width)),
+                Math.Max(area.Top, Math.Min(y, area.Bottom - window.Height)));
+            window.Show(FindForm());
         }
 
         private void SetSearchStatus(string message, string name)

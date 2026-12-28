@@ -16,10 +16,10 @@ Avec Visual Studio 2026 et la charge de travail **Développement .NET Desktop**,
 
 ## Comparer et exporter des structures
 
-Cliquez sur **Aide** dans la barre d’outils ou appuyez sur **F1** pour retrouver les règles de recherche et d’export.
+Ouvrez **Aide → Mode d’emploi** ou appuyez sur **F1** pour retrouver les règles de recherche et d’export. **Aide → Log** ouvre le journal des recherches des deux panneaux pour la session en cours. Chaque ligne affiche l’heure, le panneau et le résultat. Les échecs apparaissent en rouge avec leur message.
 
 1. Saisissez un nom anglais dans chaque panneau, par exemple `caffeine` et `aspirin`, puis appuyez sur **Entrée** ou cliquez sur **Rechercher**. Si la recherche exacte échoue, l’application peut retrouver la casse du même titre Wikipédia.
-2. Lancez une autre recherche dans le panneau de votre choix. Une recherche infructueuse conserve la dernière structure affichée dans ce panneau.
+2. Si la recherche échoue faute de correspondance, une fenêtre propose jusqu’à cinq titres de fiches chimiques de Wikipédia. Sélectionnez un titre et appuyez sur **Entrée** ou double-cliquez dessus. La recherche reprend dans le même panneau, qui conserve la dernière structure jusqu’au chargement de la suivante.
 3. Cliquez sur **Wikimedia · fichier et licence** pour consulter la fiche du média affiché.
 4. Cliquez sur **Exporter SVG…** lorsque le panneau affiche un dessin vectoriel. L’application enregistre le fichier `.svg` et une notice `.svg.attribution.txt` contenant la provenance, l’auteur si disponible et la licence indiquée par Wikimedia. Conservez les deux fichiers ensemble si vous partagez l’export.
 

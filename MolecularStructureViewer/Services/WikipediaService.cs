@@ -64,7 +64,7 @@ namespace MolecularStructureViewer.Services
         {
             var (title, pageImage) = await ReadArticleAsync(query, token).ConfigureAwait(false)
                 ?? await ReadArticleWithExactCaseAsync(query, token).ConfigureAwait(false)
-                ?? throw new WikipediaSearchException("Article introuvable. Essayez le nom anglais de la molécule.");
+                ?? throw new WikipediaNoResultException("Article introuvable. Essayez le nom anglais de la molécule.");
 
             using var leadQuery = await ReadJsonAsync(ActionUrl(
                 $"action=parse&page={Uri.EscapeDataString(title)}&section=0&prop=wikitext%7Cimages"), token).ConfigureAwait(false);
@@ -80,7 +80,7 @@ namespace MolecularStructureViewer.Services
                 .ToArray();
             if (illustrations.Length == 0)
             {
-                throw new WikipediaSearchException("L’infobox chimique ne référence aucun fichier SVG ou PNG exploitable.");
+                throw new WikipediaNoResultException("L’infobox chimique ne référence aucun fichier SVG ou PNG exploitable.", title);
             }
 
             var candidates = illustrations.Where(image => image.IsSvg).ToList();
@@ -123,14 +123,14 @@ namespace MolecularStructureViewer.Services
 
             if (firstRejection is SvgImageElementException)
             {
-                throw new WikipediaSearchException("Le SVG de l’article contient une image intégrée et aucune formule de remplacement n’a été confirmée.");
+                throw new WikipediaNoResultException("Le SVG de l’article contient une image intégrée et aucune formule de remplacement n’a été confirmée.", title);
             }
             if (firstRejection is not null)
             {
                 ExceptionDispatchInfo.Throw(firstRejection);
             }
 
-            throw new WikipediaSearchException("Aucune formule topologique SVG ou PNG confirmée pour cet article.");
+            throw new WikipediaNoResultException("Aucune formule topologique SVG ou PNG confirmée pour cet article.", title);
         }
 
         private async Task<(string Title, string? PageImage)?> ReadArticleAsync(string title, CancellationToken token)
@@ -141,8 +141,7 @@ namespace MolecularStructureViewer.Services
             var article = Property(response.RootElement, "query");
             var page = Items(Property(article, "pages")).SingleOrDefault();
             string? resolvedTitle = Text(page, "title");
-            if (Property(page, "ns") is not { ValueKind: JsonValueKind.Number } ns ||
-                !ns.TryGetInt32(out int namespaceId) || namespaceId != 0 ||
+            if (Integer(page, "ns") != 0 ||
                 Property(page, "missing").ValueKind != JsonValueKind.Undefined || string.IsNullOrWhiteSpace(resolvedTitle))
             {
                 return null;
@@ -151,7 +150,7 @@ namespace MolecularStructureViewer.Services
             if (Property(Property(page, "pageprops"), "disambiguation").ValueKind != JsonValueKind.Undefined ||
                 Items(Property(article, "redirects")).Any(redirect => Text(redirect, "tofragment") is not null))
             {
-                throw AmbiguousTitle();
+                throw AmbiguousTitle(resolvedTitle);
             }
 
             return (resolvedTitle, Text(page, "pageimage"));
@@ -163,7 +162,7 @@ namespace MolecularStructureViewer.Services
                 $"action=opensearch&search={Uri.EscapeDataString(query)}&limit=10&namespace=0&redirects=return"),
                 token).ConfigureAwait(false);
             string normalizedQuery = query.Replace('_', ' ').Normalize();
-            // Les suggestions servent uniquement à retrouver la casse du même titre.
+            // Seule une différence de casse autorise une relance sans choix de l’utilisateur.
             var matches = Items(Items(response.RootElement).Skip(1).FirstOrDefault())
                 .Where(item => item.ValueKind == JsonValueKind.String)
                 .Select(item => item.GetString()!)
@@ -178,6 +177,53 @@ namespace MolecularStructureViewer.Services
             return matches.Length == 1
                 ? await ReadArticleAsync(matches[0], token).ConfigureAwait(false)
                 : null;
+        }
+
+        internal async Task<IReadOnlyList<WikipediaSuggestion>> GetSuggestionsAsync(
+            string name, string? failedTitle, CancellationToken token)
+        {
+            string query = Whitespace().Replace(name.Replace('_', ' ').Trim(), " ").Normalize();
+            // Une seule requête classe les titres, résout les alias et vérifie les infobox.
+            const string templates = "Template:Drugbox|Template:Infobox drug|Template:Chembox|Template:Infobox chemical";
+            using var response = await ReadJsonAsync(ActionUrl(
+                $"action=query&generator=prefixsearch&gpssearch={Uri.EscapeDataString(query)}&gpslimit=50&gpsnamespace=0" +
+                "&redirects=1&prop=templates%7Cpageprops&ppprop=disambiguation&tllimit=max" +
+                $"&tltemplates={Uri.EscapeDataString(templates)}"), token).ConfigureAwait(false);
+            var results = Property(response.RootElement, "query");
+            var redirects = Items(Property(results, "redirects")).ToLookup(item => Text(item, "to"));
+            var suggestions = new List<WikipediaSuggestion>(5);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { query };
+            if (failedTitle is not null)
+            {
+                seen.Add(failedTitle);
+            }
+
+            // Les pages arrivent par identifiant de page. L’index restitue l’ordre de pertinence.
+            foreach (var page in Items(Property(results, "pages")).OrderBy(page => Integer(page, "index")))
+            {
+                string? title = Text(page, "title");
+                if (string.IsNullOrWhiteSpace(title) || Integer(page, "ns") != 0 || Integer(page, "index") is not int rank ||
+                    Property(page, "missing").ValueKind != JsonValueKind.Undefined ||
+                    Property(Property(page, "pageprops"), "disambiguation").ValueKind != JsonValueKind.Undefined ||
+                    !Items(Property(page, "templates")).Any())
+                {
+                    continue;
+                }
+
+                // Plusieurs alias peuvent mener à la même page, parfois à une section seulement.
+                var redirect = redirects[title].FirstOrDefault(item => Integer(item, "index") == rank);
+                if (Text(redirect, "tofragment") is not null || !seen.Add(title))
+                {
+                    continue;
+                }
+
+                suggestions.Add(new WikipediaSuggestion(title, Text(redirect, "from")));
+                if (suggestions.Count == 5)
+                {
+                    break;
+                }
+            }
+            return suggestions;
         }
 
         private static bool IsRejectedImage(Exception exception) => exception is
@@ -207,7 +253,7 @@ namespace MolecularStructureViewer.Services
                 !SameFile(fileTitle, Uri.UnescapeDataString(filePageUrl!.Segments[^1])) ||
                 !IsStructureImage(description, title, image))
             {
-                throw new WikipediaSearchException($"Wikimedia ne confirme pas une formule 2D au format {format} pour cette molécule.");
+                throw new WikipediaNoResultException($"Wikimedia ne confirme pas une formule 2D au format {format} pour cette molécule.", title);
             }
 
             string? author = MetadataText(metadata, "Artist");
@@ -433,10 +479,12 @@ namespace MolecularStructureViewer.Services
             item.ValueKind == JsonValueKind.Object && item.TryGetProperty(key, out var property) ? property : default;
         private static string? Text(JsonElement item, string key) =>
             Property(item, key) is { ValueKind: JsonValueKind.String } property ? property.GetString() : null;
+        private static int? Integer(JsonElement item, string key) =>
+            Property(item, key) is { ValueKind: JsonValueKind.Number } property && property.TryGetInt32(out int value) ? value : null;
         private static IEnumerable<JsonElement> Items(JsonElement array) =>
             array.ValueKind == JsonValueKind.Array ? array.EnumerateArray() : Enumerable.Empty<JsonElement>();
-        private static WikipediaSearchException AmbiguousTitle() =>
-            new("Titre ambigu. Précisez le nom anglais de la molécule.");
+        private static WikipediaNoResultException AmbiguousTitle(string? title = null) =>
+            new("Titre ambigu. Précisez le nom anglais de la molécule.", title);
 
         [GeneratedRegex(@"\s+")] private static partial Regex Whitespace();
         [GeneratedRegex(@"<[^>]*>")] private static partial Regex HtmlTag();
@@ -473,5 +521,12 @@ namespace MolecularStructureViewer.Services
         }
     }
 
-    internal sealed class WikipediaSearchException(string message) : Exception(message);
+    internal sealed record WikipediaSuggestion(string Title, string? RedirectedFrom);
+
+    internal class WikipediaSearchException(string message) : Exception(message);
+
+    internal sealed class WikipediaNoResultException(string message, string? articleTitle = null) : WikipediaSearchException(message)
+    {
+        internal string? ArticleTitle { get; } = articleTitle;
+    }
 }

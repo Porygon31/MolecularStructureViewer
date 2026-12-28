@@ -34,7 +34,9 @@ namespace MolecularStructureViewer.Forms
             leftMoleculeViewer = new MoleculeViewer();
             rightMoleculeViewer = new MoleculeViewer();
             mainToolStrip = new ToolStrip();
-            helpButton = new ToolStripButton();
+            helpButton = new ToolStripDropDownButton();
+            helpInstructionsItem = new ToolStripMenuItem();
+            searchLogItem = new ToolStripMenuItem();
             statusStrip = new StatusStrip();
             applicationStatusLabel = new ToolStripStatusLabel();
             sourceStatusLabel = new ToolStripStatusLabel();
@@ -74,11 +76,20 @@ namespace MolecularStructureViewer.Forms
 
             helpButton.AccessibleName = "Aide";
             helpButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            helpButton.DropDownItems.AddRange(new ToolStripItem[] { helpInstructionsItem, searchLogItem });
             helpButton.Name = "helpButton";
             helpButton.Padding = new Padding(6, 0, 6, 0);
             helpButton.Text = "Aide";
-            helpButton.ToolTipText = "Afficher l’aide (F1)";
-            helpButton.Click += HelpButton_Click;
+            helpButton.ToolTipText = "Afficher le mode d’emploi ou le journal des recherches";
+
+            helpInstructionsItem.Name = "helpInstructionsItem";
+            helpInstructionsItem.Text = "Mode d’emploi";
+            helpInstructionsItem.ShortcutKeyDisplayString = "F1";
+            helpInstructionsItem.Click += HelpInstructionsItem_Click;
+
+            searchLogItem.Name = "searchLogItem";
+            searchLogItem.Text = "Log";
+            searchLogItem.Click += SearchLogItem_Click;
 
             statusStrip.Dock = DockStyle.Bottom;
             statusStrip.Items.AddRange(new ToolStripItem[] { applicationStatusLabel, sourceStatusLabel });
@@ -117,7 +128,9 @@ namespace MolecularStructureViewer.Forms
         private MoleculeViewer leftMoleculeViewer;
         private MoleculeViewer rightMoleculeViewer;
         private ToolStrip mainToolStrip;
-        private ToolStripButton helpButton;
+        private ToolStripDropDownButton helpButton;
+        private ToolStripMenuItem helpInstructionsItem;
+        private ToolStripMenuItem searchLogItem;
         private StatusStrip statusStrip;
         private ToolStripStatusLabel applicationStatusLabel;
         private ToolStripStatusLabel sourceStatusLabel;
