@@ -5,18 +5,23 @@ namespace MolecularStructureViewer.Forms
 {
     public partial class MainForm : Form
     {
-        private readonly List<SearchLogEntry> searchLog = [];
+        internal readonly List<SearchLogEntry> searchLog = [];
         private SearchLogForm? searchLogForm;
         private readonly WikipediaService? searchService;
         private readonly SearchHistory? history;
         private MoleculeViewer? lastUsedViewer;
+        private MoleculeViewer? draggedViewer;
         private int nextPanelNumber = 3;
 
         public MainForm()
         {
             InitializeComponent();
-            TrackSearches(leftMoleculeViewer, "Gauche");
-            TrackSearches(rightMoleculeViewer, "Droite");
+            foreach (var viewer in new[] { leftMoleculeViewer, rightMoleculeViewer })
+            {
+                // Le concepteur impose une cellule à ces panneaux, qui ne suivraient alors plus l’ordre de la grille.
+                comparisonLayout.SetCellPosition(viewer, new TableLayoutPanelCellPosition(-1, -1));
+                TrackPanel(viewer);
+            }
             comparisonViewport.SizeChanged += (_, _) => ArrangePanels();
             ArrangePanels();
             historyTitleLabel.Font = Theme.TitleFont;
@@ -39,6 +44,7 @@ namespace MolecularStructureViewer.Forms
             BackColor = comparisonViewport.BackColor = statusPanel.BackColor = Theme.Window;
             railPanel.BackColor = historyList.BackColor = Theme.Rail;
             railLine.BackColor = railButtonsLine.BackColor = statusLine.BackColor = Theme.Line;
+            dropLine.BackColor = Theme.Accent;
             historyTitleLabel.ForeColor = Theme.Text;
             applicationStatusLabel.ForeColor = sourceStatusLabel.ForeColor = Theme.SoftText;
             foreach (var button in new[] { addMoleculeButton, helpButton })
@@ -67,15 +73,15 @@ namespace MolecularStructureViewer.Forms
         {
             int number = nextPanelNumber++;
             string label = GetPanelLabel(number);
-            var viewer = new MoleculeViewer($"Molécule {label}", ClosePanel)
+            var viewer = new MoleculeViewer
             {
                 Name = $"moleculeViewer{label}",
+                Title = $"Molécule {label}",
                 SearchService = searchService,
                 Dock = DockStyle.Fill,
-                Margin = leftMoleculeViewer.Margin,
-                TabIndex = number - 1
+                Margin = comparisonLayout.Controls[0].Margin
             };
-            TrackSearches(viewer);
+            TrackPanel(viewer);
             comparisonLayout.Controls.Add(viewer);
             ArrangePanels();
             UpdateHistoryTarget();
@@ -89,6 +95,100 @@ namespace MolecularStructureViewer.Forms
             viewer.Dispose();
             ArrangePanels();
             UpdateHistoryTarget();
+        }
+
+        /// <summary>Place le panneau à cet index. Les autres se décalent et gardent leur ordre.</summary>
+        internal void MovePanel(MoleculeViewer viewer, int index)
+        {
+            comparisonLayout.Controls.SetChildIndex(viewer, index);
+            ArrangePanels();
+            UpdateHistoryTarget();
+            comparisonViewport.ScrollControlIntoView(viewer);
+        }
+
+        private void DragPanel(MoleculeViewer viewer)
+        {
+            draggedViewer = viewer;
+            try
+            {
+                // Sans contenu, rien ne peut être déposé dans un autre programme.
+                comparisonViewport.DoDragDrop(new DataObject(), DragDropEffects.Move);
+            }
+            finally
+            {
+                draggedViewer = null;
+                dropLine.Visible = false;
+            }
+        }
+
+        // Windows rappelle cette méthode même si la souris ne bouge pas : la grille continue donc de défiler.
+        private void ComparisonViewport_DragOver(object? sender, DragEventArgs e)
+        {
+            if (draggedViewer is null)
+            {
+                return;
+            }
+
+            e.Effect = DragDropEffects.Move;
+            var mouse = new Point(e.X, e.Y);
+            int y = comparisonViewport.PointToClient(mouse).Y;
+            int edge = LogicalToDeviceUnits(40);
+            int step = y < edge ? -LogicalToDeviceUnits(12) : y > comparisonViewport.ClientSize.Height - edge ? LogicalToDeviceUnits(12) : 0;
+            if (step != 0)
+            {
+                comparisonViewport.AutoScrollPosition = new Point(0, step - comparisonViewport.AutoScrollPosition.Y);
+            }
+
+            var drop = FindDrop(draggedViewer, comparisonLayout.PointToClient(mouse));
+            if (drop is { Line: var line })
+            {
+                line.Offset(comparisonLayout.Location);
+                dropLine.Bounds = line;
+            }
+            dropLine.Visible = drop is not null;
+        }
+
+        private void ComparisonViewport_DragLeave(object? sender, EventArgs e) => dropLine.Visible = false;
+
+        private void ComparisonViewport_DragDrop(object? sender, DragEventArgs e)
+        {
+            if (draggedViewer is not null && FindDrop(draggedViewer, comparisonLayout.PointToClient(new Point(e.X, e.Y))) is { Index: var index })
+            {
+                MovePanel(draggedViewer, index);
+            }
+        }
+
+        /// <summary>
+        /// Donne la place finale du panneau s’il est lâché à ce point de la grille, et le trait qui l’annonce.
+        /// Renvoie <see langword="null"/> si rien ne bougerait.
+        /// </summary>
+        internal (int Index, Rectangle Line)? FindDrop(MoleculeViewer dragged, Point point)
+        {
+            var panels = comparisonLayout.Controls;
+            // La marge compte, pour que le trait ne clignote pas entre deux panneaux.
+            var hovered = panels.Cast<Control>().FirstOrDefault(panel => Rectangle.FromLTRB(panel.Left - panel.Margin.Left,
+                panel.Top - panel.Margin.Top, panel.Right + panel.Margin.Right, panel.Bottom + panel.Margin.Bottom).Contains(point));
+            if (hovered is null)
+            {
+                return null;
+            }
+
+            bool isAfter = point.X >= hovered.Left + hovered.Width / 2;
+            int current = panels.GetChildIndex(dragged);
+            int index = panels.GetChildIndex(hovered) + (isAfter ? 1 : 0);
+            if (index > current)
+            {
+                // Le panneau libère sa place : ceux qui le suivent reculent d’un rang.
+                index--;
+            }
+            if (index == current)
+            {
+                return null;
+            }
+
+            int width = LogicalToDeviceUnits(3);
+            int border = isAfter ? hovered.Right + hovered.Margin.Right : hovered.Left - hovered.Margin.Left;
+            return (index, new Rectangle(border - width / 2, hovered.Top, width, hovered.Height));
         }
 
         private static string GetPanelLabel(int number)
@@ -129,6 +229,12 @@ namespace MolecularStructureViewer.Forms
                 }
             }
 
+            foreach (var viewer in comparisonLayout.Controls.OfType<MoleculeViewer>())
+            {
+                viewer.CanClose = count > 2;
+                viewer.TabIndex = comparisonLayout.Controls.GetChildIndex(viewer);
+            }
+
             int minimumHeight = rows > 1 ? rows * LogicalToDeviceUnits(340) : 0;
             comparisonLayout.Height = Math.Max(comparisonViewport.ClientSize.Height, minimumHeight);
             comparisonLayout.ResumeLayout();
@@ -136,22 +242,32 @@ namespace MolecularStructureViewer.Forms
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
-            if (keyData != Keys.F1)
+            if (keyData == Keys.F1)
             {
-                return base.ProcessCmdKey(ref msg, keyData);
+                // F1 ouvre la même aide depuis chaque champ de recherche.
+                helpInstructionsItem.PerformClick();
+                return true;
             }
 
-            // F1 ouvre la même aide depuis chaque champ de recherche.
-            helpInstructionsItem.PerformClick();
-            return true;
+            if (keyData is (Keys.Alt | Keys.Left) or (Keys.Alt | Keys.Right)
+                && comparisonLayout.Controls.OfType<MoleculeViewer>().FirstOrDefault(viewer => viewer.ContainsFocus) is { } focused)
+            {
+                int index = comparisonLayout.Controls.GetChildIndex(focused) + (keyData == (Keys.Alt | Keys.Left) ? -1 : 1);
+                MovePanel(focused, Math.Clamp(index, 0, comparisonLayout.Controls.Count - 1));
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
-        private void TrackSearches(MoleculeViewer viewer, string? side = null)
+        private void TrackPanel(MoleculeViewer viewer)
         {
             string panelName = viewer.Title;
             viewer.AccessibleName = panelName;
             // Chaque panneau conserve l’index de sa recherche en cours, même si la grille change.
             int? pendingIndex = null;
+            viewer.CloseRequested += () => ClosePanel(viewer);
+            viewer.DragRequested += () => DragPanel(viewer);
             viewer.Enter += (_, _) =>
             {
                 lastUsedViewer = viewer;
@@ -161,8 +277,8 @@ namespace MolecularStructureViewer.Forms
             {
                 lastUsedViewer = viewer;
                 pendingIndex = searchLog.Count;
-                string panel = comparisonLayout.Controls.Count == 2 && side is not null
-                    ? $"{panelName} · {side}" : panelName;
+                string panel = comparisonLayout.Controls.Count > 2 ? panelName
+                    : $"{panelName} · {(comparisonLayout.Controls.GetChildIndex(viewer) == 0 ? "Gauche" : "Droite")}";
                 searchLog.Add(new SearchLogEntry(DateTime.Now, panel, name, "En cours…", IsError: false));
                 searchLogForm?.DisplayEntries(searchLog);
                 UpdateHistoryTarget();
@@ -269,7 +385,9 @@ namespace MolecularStructureViewer.Forms
 
                 Si la recherche ne donne aucun résultat, choisissez un titre proche dans les suggestions de Wikipédia. Appuyez sur Entrée ou double-cliquez sur le titre pour relancer la recherche.
 
-                Cliquez sur « Ajouter un emplacement », en bas à gauche, pour comparer davantage de structures. La croix en haut à droite ferme le panneau ajouté. Les deux premiers panneaux sont permanents.
+                Cliquez sur « Ajouter un emplacement », en bas à gauche, pour comparer davantage de structures. À partir de trois panneaux, la croix en haut à droite de chacun permet de le fermer. Il en reste toujours au moins deux.
+
+                Pour déplacer un panneau, faites glisser son titre. Un trait jaune montre où il ira, et Échap annule. Au clavier, Alt+← et Alt+→ déplacent le panneau où se trouve le curseur.
 
                 La colonne de gauche garde les 10 dernières molécules. Un clic en réaffiche une dans le premier panneau vide, sinon dans le dernier panneau utilisé. La ligne jaune indique ce panneau. Au clavier, choisissez une molécule avec les flèches, puis appuyez sur Entrée. L’historique est conservé après la fermeture du programme.
 

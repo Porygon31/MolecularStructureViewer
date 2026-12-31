@@ -31,6 +31,7 @@ namespace MolecularStructureViewer.Forms
         private void InitializeComponent()
         {
             comparisonViewport = new Panel();
+            dropLine = new Panel();
             comparisonLayout = new TableLayoutPanel();
             leftMoleculeViewer = new MoleculeViewer();
             rightMoleculeViewer = new MoleculeViewer();
@@ -59,11 +60,20 @@ namespace MolecularStructureViewer.Forms
             statusPanel.SuspendLayout();
             SuspendLayout();
 
+            comparisonViewport.AllowDrop = true;
             comparisonViewport.AutoScroll = true;
+            comparisonViewport.Controls.Add(dropLine);
             comparisonViewport.Controls.Add(comparisonLayout);
             comparisonViewport.Dock = DockStyle.Fill;
             comparisonViewport.Name = "comparisonViewport";
             comparisonViewport.TabIndex = 0;
+            comparisonViewport.DragDrop += ComparisonViewport_DragDrop;
+            comparisonViewport.DragLeave += ComparisonViewport_DragLeave;
+            comparisonViewport.DragOver += ComparisonViewport_DragOver;
+
+            dropLine.Name = "dropLine";
+            dropLine.TabIndex = 1;
+            dropLine.Visible = false;
 
             comparisonLayout.ColumnCount = 2;
             comparisonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
@@ -219,6 +229,7 @@ namespace MolecularStructureViewer.Forms
         #endregion
 
         private Panel comparisonViewport;
+        private Panel dropLine;
         private TableLayoutPanel comparisonLayout;
         private MoleculeViewer leftMoleculeViewer;
         private MoleculeViewer rightMoleculeViewer;

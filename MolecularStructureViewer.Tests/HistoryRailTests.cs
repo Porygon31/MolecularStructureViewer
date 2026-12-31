@@ -1,3 +1,4 @@
+using System.Reflection;
 using MolecularStructureViewer.Controls;
 using MolecularStructureViewer.Forms;
 using MolecularStructureViewer.Services;
@@ -53,6 +54,155 @@ namespace MolecularStructureViewer.Tests
             Assert.AreEqual(c.Top, d.Top);
             Assert.IsGreaterThan(window.A.Bottom, c.Top);
             Assert.IsFalse(((ScrollableControl)c.Parent!.Parent!).VerticalScroll.Visible);
+            return Task.CompletedTask;
+        });
+
+        [STATestMethod]
+        public void Crosses_ShowFromThreePanels() => Run([], window =>
+        {
+            var a = window.A;
+            var b = window.B;
+            Assert.IsFalse(Cross(a).Visible || Cross(b).Visible);
+
+            var c = window.AddPanel();
+            Assert.IsTrue(Cross(a).Visible && Cross(b).Visible && Cross(c).Visible);
+            Assert.AreEqual("Fermer le panneau Molécule A", Cross(a).AccessibleName);
+
+            Close(a);
+            Assert.AreEqual("BC", window.Order);
+            Assert.IsFalse(Cross(b).Visible || Cross(c).Visible);
+            return Task.CompletedTask;
+        });
+
+        [STATestMethod]
+        public void ClosedFirstPanels_LeaveWorkingWindow() => Run(["Caffeine"], async window =>
+        {
+            var c = window.AddPanel("C");
+            var d = window.AddPanel("D");
+            Close(window.A);
+            Close(window.B);
+
+            Assert.AreEqual("CD", window.Order);
+            Assert.AreEqual(c.Top, d.Top);
+            Assert.AreEqual("Ouvrir dans : Molécule C", window.Target);
+
+            await Search(d, "Aspirin");
+            await Search(c, "Diazepam");
+            Assert.AreSequenceEqual(["Molécule D · Droite", "Molécule C · Gauche"], window.Form.searchLog.Select(entry => entry.Panel));
+
+            window.AddPanel("E");
+            Assert.AreEqual("CDE", window.Order);
+        });
+
+        [STATestMethod]
+        public void MovedPanel_ShiftsOthers() => Run([], window =>
+        {
+            window.AddPanel("C");
+            var d = window.AddPanel("D");
+
+            window.Form.MovePanel(d, 1);
+            Assert.AreEqual("ADBC", window.Order);
+
+            window.Form.MovePanel(window.A, 3);
+            Assert.AreEqual("DBCA", window.Order);
+            // La touche Tab suit l’ordre affiché.
+            Assert.AreEqual("DBCA", string.Concat(d.Parent!.Controls.Cast<Control>()
+                .OrderBy(panel => panel.TabIndex).Select(panel => panel.AccessibleName![^1])));
+            return Task.CompletedTask;
+        });
+
+        [STATestMethod]
+        public void MovedEmptyPanel_BecomesFirstTarget() => Run(["Caffeine"], window =>
+        {
+            window.Form.MovePanel(window.B, 0);
+
+            Assert.AreEqual("Ouvrir dans : Molécule B", window.Target);
+            return Task.CompletedTask;
+        });
+
+        [STATestMethod]
+        public void MovedWhileSearching_KeepsItsSearch() => Run([], async window =>
+        {
+            window.B.Search("Caffeine");
+            window.Form.MovePanel(window.B, 0);
+            Assert.IsTrue(window.B.IsSearching);
+            await Ui.WaitUntil(() => !window.B.IsSearching);
+
+            Assert.AreEqual("BA", window.Order);
+            Assert.AreEqual("Caffeine", window.B.Title);
+            Assert.AreEqual("Caffeine", window.B.Controls.Find("searchTextBox", searchAllChildren: true).Single().Text);
+            Assert.IsTrue(window.A.IsEmpty);
+        });
+
+        [STATestMethod]
+        public void AltArrows_MoveFocusedPanel() => Run(["Caffeine"], window =>
+        {
+            window.B.FocusSearch();
+            window.Press(Keys.Alt | Keys.Right);
+            Assert.AreEqual("AB", window.Order);
+
+            window.Press(Keys.Alt | Keys.Left);
+            Assert.AreEqual("BA", window.Order);
+            Assert.IsTrue(window.B.Controls.Find("searchTextBox", searchAllChildren: true).Single().Focused);
+
+            window.Press(Keys.Alt | Keys.Left);
+            Assert.AreEqual("BA", window.Order);
+
+            window.List.Focus();
+            window.Press(Keys.Alt | Keys.Right);
+            Assert.AreEqual("BA", window.Order);
+            return Task.CompletedTask;
+        });
+
+        [STATestMethod]
+        [DataRow('D', 'B', 0.25, 1)]
+        [DataRow('D', 'A', 0.75, 1)]
+        [DataRow('A', 'D', 0.75, 3)]
+        [DataRow('D', 'D', 0.25, null)]
+        [DataRow('D', 'C', 0.75, null)]
+        public void Drop_FollowsNearestSide(char dragged, char hovered, double side, int? index) => Run([], window =>
+        {
+            window.AddPanel("C");
+            window.AddPanel("D");
+            var panel = window.Panel(hovered);
+
+            var drop = window.Form.FindDrop(window.Panel(dragged),
+                new Point(panel.Left + (int)(side * panel.Width), panel.Top + panel.Height / 2));
+
+            Assert.AreEqual(index, drop?.Index);
+            if (drop is { Line: var line })
+            {
+                Assert.AreEqual(side < 0.5 ? panel.Left : panel.Right, line.Left + line.Width / 2, 3);
+                Assert.AreEqual((panel.Top, panel.Height), (line.Top, line.Height));
+            }
+            Assert.IsNull(window.Form.FindDrop(window.Panel(dragged), new Point(2, 2)));
+            return Task.CompletedTask;
+        });
+
+        [STATestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Drag_MovesOnlyPanels(bool isPanel) => Run([], window =>
+        {
+            window.AddPanel("C");
+            var dragged = window.AddPanel("D");
+            var line = window.Form.Controls.Find("dropLine", searchAllChildren: true).Single();
+            typeof(MainForm).GetField("draggedViewer", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(window.Form, isPanel ? dragged : null);
+            var point = window.B.PointToScreen(new Point(20, window.B.Height / 2));
+            // Un fichier glissé depuis l’Explorateur doit être refusé.
+            var drag = new DragEventArgs(new DataObject(DataFormats.FileDrop, new[] { "caffeine.svg" }), 0,
+                point.X, point.Y, DragDropEffects.All, DragDropEffects.None);
+
+            window.Raise("OnDragOver", drag);
+            Assert.AreEqual(isPanel ? DragDropEffects.Move : DragDropEffects.None, drag.Effect);
+            Assert.AreEqual(isPanel, line.Visible);
+
+            window.Raise("OnDragDrop", drag);
+            Assert.AreEqual(isPanel ? "ADBC" : "ABCD", window.Order);
+
+            window.Raise("OnDragLeave", EventArgs.Empty);
+            Assert.IsFalse(line.Visible);
             return Task.CompletedTask;
         });
 
@@ -157,16 +307,23 @@ namespace MolecularStructureViewer.Tests
         });
 
         [STATestMethod]
-        public void ClosedWhileSearching_AddsNothing() => Run(["Caffeine"], async window =>
+        [DataRow(true)]
+        [DataRow(false)]
+        public void ClosedWhileSearching_AddsNothing(bool isAdded) => Run(["Caffeine"], async window =>
         {
             window.Wikipedia.HeldTitle = "Slow";
-            var added = window.AddPanel();
-            added.Search("Slow");
+            var panel = isAdded ? window.AddPanel() : window.A;
+            if (!isAdded)
+            {
+                window.AddPanel();
+            }
+            panel.Search("Slow");
 
-            Close(added);
+            Close(panel);
             await Task.Delay(100);
 
             Assert.AreSequenceEqual(["Caffeine"], window.HistoryTitles);
+            Assert.AreEqual("Recherche annulée · panneau fermé.", window.Form.searchLog.Single().Status);
         });
 
         [STATestMethod]
@@ -204,8 +361,10 @@ namespace MolecularStructureViewer.Tests
             await Ui.WaitUntil(() => !viewer.IsSearching);
         }
 
-        private static void Close(MoleculeViewer viewer) =>
-            ((Button)viewer.Controls.Find("closeButton", searchAllChildren: true).Single()).PerformClick();
+        private static Button Cross(MoleculeViewer viewer) =>
+            (Button)viewer.Controls.Find("closeButton", searchAllChildren: true).Single();
+
+        private static void Close(MoleculeViewer viewer) => Cross(viewer).PerformClick();
 
         // Les titres sont donnés dans l’ordre de la liste, le plus récent en premier.
         private void Run(string[] titles, Func<Window, Task> body)
@@ -229,6 +388,11 @@ namespace MolecularStructureViewer.Tests
             internal HistoryList List => Find<HistoryList>("historyList");
             internal string Target => Find<Label>("historyTargetLabel").Text;
             internal string Status => Find<Label>("applicationStatusLabel").Text;
+
+            // Lettres des panneaux telles qu’on les voit, ligne par ligne.
+            internal string Order => string.Concat(Find<TableLayoutPanel>("comparisonLayout").Controls.Cast<Control>()
+                .OrderBy(panel => panel.Top).ThenBy(panel => panel.Left).Select(panel => panel.AccessibleName![^1]));
+
             internal string[] HistoryTitles => [.. History.Entries.Select(entry => entry.Title)];
 
             // La ligne jaune et le repère doivent toujours désigner le même panneau.
@@ -244,6 +408,18 @@ namespace MolecularStructureViewer.Tests
                 Assert.IsTrue(expectedPanel.IsSearching);
                 await Ui.WaitUntil(() => !expectedPanel.IsSearching);
             }
+
+            internal MoleculeViewer Panel(char letter) => A.Parent!.Controls.OfType<MoleculeViewer>()
+                .Single(panel => panel.AccessibleName![^1] == letter);
+
+            internal void Raise(string method, EventArgs e) => typeof(Control)
+                .GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(Find<Panel>("comparisonViewport"), [e]);
+
+            // Appel direct : aucune touche n’est envoyée à la fenêtre active de l’utilisateur.
+            internal void Press(Keys keys) => typeof(MainForm)
+                .GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(Form, [new Message(), keys]);
 
             internal MoleculeViewer AddPanel(string label = "C")
             {

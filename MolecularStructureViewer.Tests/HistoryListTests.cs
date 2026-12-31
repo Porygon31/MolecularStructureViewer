@@ -114,9 +114,9 @@ namespace MolecularStructureViewer.Tests
 
         private static int Middle(HistoryList list, int line) => ((line * list.ItemHeight + list.ItemHeight / 2) << 16) | 100;
 
-        // Les messages ne vont qu’à cette liste, jamais à la fenêtre active de l’utilisateur.
-        private static void Send(HistoryList list, int message, int position, int key = 0) =>
-            SendMessage(list.Handle, message, key, position);
+        // Les messages ne vont qu’à ce contrôle, jamais à la fenêtre active de l’utilisateur.
+        internal static void Send(Control control, int message, int position, int key = 0) =>
+            SendMessage(control.Handle, message, key, position);
 
         [DllImport("user32.dll")]
         private static extern nint SendMessage(nint window, int message, nint first, nint second);

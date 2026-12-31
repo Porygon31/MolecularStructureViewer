@@ -142,10 +142,13 @@ namespace MolecularStructureViewer.Tests
         });
 
         [STATestMethod]
-        [DataRow(300, 340)]
-        [DataRow(540, 620)]
-        public void Controls_NeverOverlap(int width, int height) => Run(async (viewer, wikipedia) =>
+        [DataRow(300, 340, false)]
+        [DataRow(540, 620, false)]
+        [DataRow(300, 340, true)]
+        [DataRow(540, 620, true)]
+        public void Controls_NeverOverlap(int width, int height, bool canClose) => Run(async (viewer, wikipedia) =>
         {
+            viewer.CanClose = canClose;
             viewer.FindForm()!.ClientSize = new Size(width, height);
             AssertSeparate(viewer);
 
@@ -155,6 +158,30 @@ namespace MolecularStructureViewer.Tests
             wikipedia.Offline = true;
             await Search(viewer, new string('M', 80));
             AssertSeparate(viewer);
+        });
+
+        [STATestMethod]
+        public void Title_StartsDragOnlyAfterRealMove() => Run((viewer, _) =>
+        {
+            const int mouseMove = 0x200, mouseDown = 0x201, mouseUp = 0x202;
+            const int start = 10 << 16 | 50, near = 10 << 16 | 51, far = 10 << 16 | 70;
+            var title = Find(viewer, "titleLabel");
+            int drags = 0;
+            viewer.DragRequested += () => drags++;
+
+            HistoryListTests.Send(title, mouseMove, far);
+            HistoryListTests.Send(title, mouseDown, start);
+            HistoryListTests.Send(title, mouseMove, near);
+            HistoryListTests.Send(title, mouseUp, near);
+            HistoryListTests.Send(title, mouseMove, far);
+            Assert.AreEqual(0, drags);
+
+            HistoryListTests.Send(title, mouseDown, start);
+            HistoryListTests.Send(title, mouseMove, far);
+            HistoryListTests.Send(title, mouseMove, start);
+            Assert.AreEqual(1, drags);
+            HistoryListTests.Send(title, mouseUp, start);
+            return Task.CompletedTask;
         });
 
         private static void AssertSeparate(MoleculeViewer viewer)

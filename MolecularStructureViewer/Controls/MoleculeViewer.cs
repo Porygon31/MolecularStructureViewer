@@ -27,13 +27,16 @@ namespace MolecularStructureViewer.Controls
         private Rectangle plate;
         private Rectangle strip;
         private bool isActive;
-        private readonly FlatButton? closeButton;
+        private bool canClose;
+        private Rectangle dragStart;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal WikipediaService? SearchService { get; set; }
 
         internal event Action<string>? SearchStarted;
         internal event Action<string?>? SearchCompleted;
+        internal event Action? CloseRequested;
+        internal event Action? DragRequested;
 
         public MoleculeViewer()
         {
@@ -43,27 +46,11 @@ namespace MolecularStructureViewer.Controls
             titleLabel.Font = Theme.TitleFont;
             searchTextBox.Font = searchButton.Font = exportButton.Font = Theme.BodyFont;
             sourceLink.Font = statusLabel.Font = previousSearchLabel.Font = Theme.SmallFont;
+            closeButton.Font = new Font("Segoe UI", 13F);
             ApplyTheme();
             searchTextBox.TextChanged += (_, _) => suggestionsForm?.Close();
             resizeTimer.Tick += ResizeTimer_Tick;
             structurePictureBox.SizeChanged += (_, _) => ScheduleResize();
-        }
-
-        // Seuls les panneaux supplémentaires disposent d’une commande de fermeture.
-        internal MoleculeViewer(string panelName, Action<MoleculeViewer> closePanel) : this()
-        {
-            Title = panelName;
-            closeButton = new FlatButton
-            {
-                Name = "closeButton",
-                AccessibleName = $"Fermer le panneau {panelName}",
-                Text = "×",
-                Font = new Font("Segoe UI", 13F),
-                TabIndex = 9
-            };
-            closeButton.Click += (_, _) => closePanel(this);
-            Controls.Add(closeButton);
-            ApplyTheme();
         }
 
         internal bool IsSearching => activeSearch is not null;
@@ -81,6 +68,19 @@ namespace MolecularStructureViewer.Controls
             {
                 isHistoryTarget = value;
                 targetMarker.Visible = value && displayedMolecule is not null;
+            }
+        }
+
+        /// <summary>Affiche la croix, qui réserve alors sa place à droite du titre.</summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal bool CanClose
+        {
+            get => canClose;
+            set
+            {
+                canClose = value;
+                closeButton.AccessibleName = $"Fermer le panneau {AccessibleName}";
+                closeButton.Visible = value;
             }
         }
 
@@ -119,10 +119,7 @@ namespace MolecularStructureViewer.Controls
             Theme.Style(exportButton);
             // Le bouton d’un panneau vide devient jaune quand on y travaille.
             Theme.Style(searchButton, isPrimary: displayedMolecule is null && isActive);
-            if (closeButton is not null)
-            {
-                Theme.Style(closeButton, isQuiet: true);
-            }
+            Theme.Style(closeButton, isQuiet: true);
             Invalidate(invalidateChildren: true);
         }
 
@@ -154,11 +151,11 @@ namespace MolecularStructureViewer.Controls
             var area = Rectangle.Inflate(ClientRectangle, isEmpty ? -LogicalToDeviceUnits(11) : 0, 0);
             int gap = LogicalToDeviceUnits(8);
             int titleHeight = titleLabel.PreferredHeight;
-            int closeWidth = closeButton is null ? 0 : LogicalToDeviceUnits(32);
+            int closeWidth = canClose ? LogicalToDeviceUnits(32) : 0;
             // La marge interne du texte décalerait les lettres par rapport à la plaque.
             int textMargin = LogicalToDeviceUnits(6);
             titleLabel.SetBounds(area.X - textMargin, 0, area.Width - closeWidth + textMargin, titleHeight);
-            closeButton?.SetBounds(area.Right - closeWidth, (titleHeight - closeWidth) / 2, closeWidth, closeWidth);
+            closeButton.SetBounds(area.Right - closeWidth, (titleHeight - closeWidth) / 2, closeWidth, closeWidth);
 
             int fieldHeight = Math.Max(LogicalToDeviceUnits(32), searchTextBox.PreferredHeight + LogicalToDeviceUnits(10));
             int lineHeight = statusLabel.PreferredHeight;
@@ -223,6 +220,30 @@ namespace MolecularStructureViewer.Controls
             e.Graphics.FillRectangle(background, strip);
             e.Graphics.DrawRectangle(border, strip.X, strip.Y, strip.Width - 1, strip.Height - 1);
         }
+
+        private void CloseButton_Click(object? sender, EventArgs e) => CloseRequested?.Invoke();
+
+        private void TitleLabel_MouseDown(object? sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                // Un clic un peu tremblé reste dans cette zone et ne déplace pas le panneau.
+                Size zone = SystemInformation.DragSize;
+                dragStart = new Rectangle(e.X - zone.Width / 2, e.Y - zone.Height / 2, zone.Width, zone.Height);
+            }
+        }
+
+        private void TitleLabel_MouseMove(object? sender, MouseEventArgs e)
+        {
+            if (!dragStart.IsEmpty && !dragStart.Contains(e.Location))
+            {
+                dragStart = Rectangle.Empty;
+                DragRequested?.Invoke();
+            }
+        }
+
+        // Se produit quand le bouton est relâché, mais aussi quand Windows interrompt le geste.
+        private void TitleLabel_MouseCaptureChanged(object? sender, EventArgs e) => dragStart = Rectangle.Empty;
 
         private void SearchField_Click(object? sender, EventArgs e) => FocusSearch();
 

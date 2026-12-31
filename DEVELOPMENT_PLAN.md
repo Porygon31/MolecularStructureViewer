@@ -233,12 +233,13 @@ Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un derni
 - [x] Ajouter une commande **Aide** dans la barre d'outils pour expliquer la recherche par nom anglais, les formats d'image et l'export.
 - [x] Ajouter **Aide → Log** pour afficher les recherches des deux panneaux pendant la session, avec l'heure, l'état et un texte rouge en cas d'échec.
 - [x] Ouvrir les suggestions dans une fenêtre indépendante et relancer le titre choisi dans le panneau d'origine. Vérifier la fermeture, les recherches simultanées et le journal.
-- [x] Ajouter des panneaux `MoleculeViewer` depuis la barre d'outils. Réserver la croix de fermeture aux panneaux créés après A et B.
+- [x] Ajouter des panneaux `MoleculeViewer` depuis la barre d'outils.
 - [x] Répartir les panneaux dans une grille qui adapte ses colonnes à la largeur et défile verticalement si nécessaire.
 - [x] Partager le service Wikipédia, identifier chaque panneau dans le journal et annuler ses opérations à sa fermeture. Vérifier les suggestions, les exports et la conservation des autres structures.
 - [x] Ajouter le bouton **Historique** : 10 dernières molécules affichées, avec miniature et date, conservées dans `%LOCALAPPDATA%\MolecularStructureViewer\history.json`. Un clic ouvre la molécule dans le premier panneau vide, sinon dans le dernier panneau utilisé.
 - [x] Créer le projet `MolecularStructureViewer.Tests` (MSTest) pour l'historique, les miniatures et le menu, avec des réponses Wikipédia simulées.
 - [x] Refaire l'interface en « Table lumineuse » : fenêtre sombre, structures seules éclairées, historique toujours visible à gauche, outils sous chaque plaque. Remplacer la barre d'outils et le menu Historique par cette colonne.
+- [x] Afficher une croix sur chaque panneau à partir de trois et en garder toujours au moins deux. Déplacer un panneau en faisant glisser son titre, ou avec Alt+← et Alt+→.
 - [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
 - [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Activer l'export lorsque le panneau affiche un SVG validé.
 - [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
@@ -248,7 +249,7 @@ Sous Windows, le diazépam et l'aspirine ont été affichés simultanément, pui
 
 Le titre de chaque panneau reprend le nom de la structure affichée. Un échec conserve le titre et l'image précédents.
 
-La commande **Ajouter un emplacement** crée un panneau et place le curseur dans son champ de recherche. Les lettres restent attribuées pendant la session, même après fermeture. Seuls les panneaux supplémentaires disposent d'une croix.
+La commande **Ajouter un emplacement** crée un panneau et place le curseur dans son champ de recherche. Les lettres restent attribuées pendant la session, même après fermeture. Tout panneau peut être fermé tant qu'il en reste au moins deux.
 
 Un essai WinForms en direct avec Wikipédia a affiché simultanément `caffeine`, `aspirin` et `diazepam`. Le quatrième panneau a affiché le PNG de `methoxyqualone` et sa fermeture a conservé les trois SVG. Les essais simulés ont couvert le redimensionnement de 640 × 420 à 1 600 × 860, le défilement avec 25 panneaux ouverts, le passage de Z à AA et le retour aux deux panneaux permanents. Ils ont aussi vérifié l'export SVG avec attribution, la fermeture pendant une recherche ou le chargement des suggestions et le statut d'annulation dans le journal.
 

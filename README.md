@@ -16,7 +16,9 @@ Avec Visual Studio 2026 et la charge de travail **Développement .NET Desktop**,
 
 ## Comparer et exporter des structures
 
-Les panneaux **Molécule A** et **Molécule B** sont permanents. Cliquez sur **Ajouter un emplacement**, en bas à gauche, pour ouvrir un panneau supplémentaire et saisir directement un nom. La grille s’adapte à la largeur de la fenêtre et défile verticalement si nécessaire. Pour fermer un panneau ajouté, cliquez sur sa croix **×** en haut à droite.
+Le programme s’ouvre avec deux panneaux, **Molécule A** et **Molécule B**. Cliquez sur **Ajouter un emplacement**, en bas à gauche, pour ouvrir un panneau supplémentaire et saisir directement un nom. La grille s’adapte à la largeur de la fenêtre et défile verticalement si nécessaire. À partir de trois panneaux, chacun a une croix **×** en haut à droite pour le fermer. Il en reste toujours au moins deux.
+
+Pour rapprocher deux structures, faites glisser un panneau par son titre. Un trait jaune montre où il ira, les autres panneaux se décalent et **Échap** annule. Au clavier, **Alt+←** et **Alt+→** déplacent d’une place le panneau où se trouve le curseur.
 
 La colonne **Historique**, à gauche, garde les 10 dernières molécules affichées, avec leur miniature et leur date. Un clic, ou les flèches puis **Entrée**, relance la recherche sur Wikipédia et nécessite donc une connexion. La molécule s’ouvre dans le premier panneau vide, sinon dans le dernier panneau utilisé. La ligne jaune en haut de la colonne annonce ce panneau, et un trait jaune le signale s’il contient déjà une structure. Les recherches en échec n’y figurent pas.
 

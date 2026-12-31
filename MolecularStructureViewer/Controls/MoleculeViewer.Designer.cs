@@ -16,16 +16,21 @@ namespace MolecularStructureViewer.Controls
             sourceLink = new LinkLabel();
             statusLabel = new Label();
             previousSearchLabel = new Label();
+            closeButton = new FlatButton();
             searchField.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)structurePictureBox).BeginInit();
             SuspendLayout();
 
             titleLabel.AutoEllipsis = true;
+            titleLabel.Cursor = Cursors.SizeAll;
             titleLabel.Name = "titleLabel";
             titleLabel.TabIndex = 0;
             titleLabel.Text = "Molécule";
             titleLabel.TextAlign = ContentAlignment.MiddleLeft;
             titleLabel.UseMnemonic = false;
+            titleLabel.MouseCaptureChanged += TitleLabel_MouseCaptureChanged;
+            titleLabel.MouseDown += TitleLabel_MouseDown;
+            titleLabel.MouseMove += TitleLabel_MouseMove;
 
             targetMarker.Name = "targetMarker";
             targetMarker.TabIndex = 1;
@@ -90,6 +95,12 @@ namespace MolecularStructureViewer.Controls
             previousSearchLabel.UseMnemonic = false;
             previousSearchLabel.Visible = false;
 
+            closeButton.Name = "closeButton";
+            closeButton.TabIndex = 9;
+            closeButton.Text = "×";
+            closeButton.Visible = false;
+            closeButton.Click += CloseButton_Click;
+
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             Controls.Add(targetMarker);
@@ -101,6 +112,7 @@ namespace MolecularStructureViewer.Controls
             Controls.Add(sourceLink);
             Controls.Add(statusLabel);
             Controls.Add(previousSearchLabel);
+            Controls.Add(closeButton);
             Name = "MoleculeViewer";
             Size = new Size(540, 620);
             searchField.ResumeLayout(false);
@@ -121,5 +133,6 @@ namespace MolecularStructureViewer.Controls
         private LinkLabel sourceLink;
         private Label statusLabel;
         private Label previousSearchLabel;
+        private FlatButton closeButton;
     }
 }
