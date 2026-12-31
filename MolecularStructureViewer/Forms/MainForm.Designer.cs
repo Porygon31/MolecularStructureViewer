@@ -37,6 +37,8 @@ namespace MolecularStructureViewer.Forms
             mainToolStrip = new ToolStrip();
             addMoleculeButton = new ToolStripButton();
             toolbarSeparator = new ToolStripSeparator();
+            historyButton = new ToolStripDropDownButton();
+            historySeparator = new ToolStripSeparator();
             helpButton = new ToolStripDropDownButton();
             helpInstructionsItem = new ToolStripMenuItem();
             searchLogItem = new ToolStripMenuItem();
@@ -82,8 +84,9 @@ namespace MolecularStructureViewer.Forms
 
             mainToolStrip.Dock = DockStyle.Top;
             mainToolStrip.GripStyle = ToolStripGripStyle.Hidden;
-            mainToolStrip.Items.AddRange(new ToolStripItem[] { addMoleculeButton, toolbarSeparator, helpButton });
+            mainToolStrip.Items.AddRange(new ToolStripItem[] { addMoleculeButton, toolbarSeparator, historyButton, historySeparator, helpButton });
             mainToolStrip.Name = "mainToolStrip";
+            mainToolStrip.TabStop = true;
 
             addMoleculeButton.AccessibleName = "Ajouter une molécule";
             addMoleculeButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
@@ -93,6 +96,16 @@ namespace MolecularStructureViewer.Forms
             addMoleculeButton.Click += AddMoleculeButton_Click;
 
             toolbarSeparator.Name = "toolbarSeparator";
+
+            historyButton.AccessibleName = "Historique";
+            historyButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            historyButton.Name = "historyButton";
+            historyButton.Padding = new Padding(6, 0, 6, 0);
+            historyButton.Text = "Historique";
+            historyButton.ToolTipText = "Réafficher une des 10 dernières molécules";
+            historyButton.DropDownOpening += HistoryButton_DropDownOpening;
+
+            historySeparator.Name = "historySeparator";
 
             helpButton.AccessibleName = "Aide";
             helpButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
@@ -152,6 +165,8 @@ namespace MolecularStructureViewer.Forms
         private ToolStrip mainToolStrip;
         private ToolStripButton addMoleculeButton;
         private ToolStripSeparator toolbarSeparator;
+        private ToolStripDropDownButton historyButton;
+        private ToolStripSeparator historySeparator;
         private ToolStripDropDownButton helpButton;
         private ToolStripMenuItem helpInstructionsItem;
         private ToolStripMenuItem searchLogItem;

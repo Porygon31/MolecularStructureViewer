@@ -4,7 +4,7 @@
 
 Créer une application Windows en C# et WinForms capable de rechercher plusieurs molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 privilégie les SVG originaux de Wikipédia anglophone et peut afficher le PNG original de Wikimedia en secours. La génération locale RDKit et le mode hybride sont prévus pour la V0.2.
 
-La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité, de 3D et d'historique persistant sont hors périmètre pour l'instant.
+La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité et de 3D sont hors périmètre pour l'instant.
 
 ## Environnement
 
@@ -236,6 +236,8 @@ Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un derni
 - [x] Ajouter des panneaux `MoleculeViewer` depuis la barre d'outils. Réserver la croix de fermeture aux panneaux créés après A et B.
 - [x] Répartir les panneaux dans une grille qui adapte ses colonnes à la largeur et défile verticalement si nécessaire.
 - [x] Partager le service Wikipédia, identifier chaque panneau dans le journal et annuler ses opérations à sa fermeture. Vérifier les suggestions, les exports et la conservation des autres structures.
+- [x] Ajouter le bouton **Historique** : 10 dernières molécules affichées, avec miniature et date, conservées dans `%LOCALAPPDATA%\MolecularStructureViewer\history.json`. Un clic ouvre la molécule dans le premier panneau vide, sinon dans le dernier panneau utilisé.
+- [x] Créer le projet `MolecularStructureViewer.Tests` (MSTest) pour l'historique, les miniatures et le menu, avec des réponses Wikipédia simulées.
 - [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
 - [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Activer l'export lorsque le panneau affiche un SVG validé.
 - [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
@@ -248,6 +250,8 @@ Le titre de chaque panneau reprend le nom de la structure affichée. Un échec c
 La commande **＋ Ajouter une molécule** crée un panneau et place le curseur dans son champ de recherche. Les lettres restent attribuées pendant la session, même après fermeture. Seuls les panneaux supplémentaires disposent d'une croix.
 
 Un essai WinForms en direct avec Wikipédia a affiché simultanément `caffeine`, `aspirin` et `diazepam`. Le quatrième panneau a affiché le PNG de `methoxyqualone` et sa fermeture a conservé les trois SVG. Les essais simulés ont couvert le redimensionnement de 640 × 420 à 1 600 × 860, le défilement avec 25 panneaux ouverts, le passage de Z à AA et le retour aux deux panneaux permanents. Ils ont aussi vérifié l'export SVG avec attribution, la fermeture pendant une recherche ou le chargement des suggestions et le statut d'annulation dans le journal.
+
+L'historique a été essayé avec Wikipédia en direct sur dix molécules et une recherche introuvable, qui n'y est pas entrée. Les flèches, Entrée et Échap ont été vérifiées dans le menu. Après une relance avec le même fichier, deux choix dans le menu ont rempli A puis B. Le rendu à 150 % a été contrôlé sur une image simulée, pas sur un écran réglé à cette échelle.
 
 Le mode d'emploi s'ouvre depuis **Aide** et avec **F1** depuis chacun des champs de recherche. Les deux panneaux restent visibles à la taille minimale de la fenêtre.
 
@@ -319,6 +323,6 @@ Documentation RDKit :
 
 ## Évolutions possibles (hors périmètre V0.1)
 
-Zoom et déplacement, formule brute, masse molaire, SMILES/InChI, historique SQLite, export PNG, superposition, différences structurelles, groupes fonctionnels, similarité de Tanimoto, représentation interactive 3D.
+Zoom et déplacement, formule brute, masse molaire, SMILES/InChI, export PNG, superposition, différences structurelles, groupes fonctionnels, similarité de Tanimoto, représentation interactive 3D.
 
 Ces fonctionnalités feront l'objet d'une roadmap distincte après validation de la V0.1, à l'exception des éléments explicitement intégrés à la V0.2 ci-dessus.

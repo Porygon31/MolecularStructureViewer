@@ -18,6 +18,10 @@ Avec Visual Studio 2026 et la charge de travail **Développement .NET Desktop**,
 
 Les panneaux **Molécule A** et **Molécule B** sont permanents. Cliquez sur **＋ Ajouter une molécule** pour ouvrir un panneau supplémentaire et saisir directement un nom. La grille s’adapte à la largeur de la fenêtre et défile verticalement si nécessaire. Pour fermer un panneau ajouté, cliquez sur sa croix **×** en haut à droite.
 
+Cliquez sur **Historique** pour retrouver les 10 dernières molécules affichées, avec leur miniature et leur date. Un clic relance la recherche sur Wikipédia et nécessite donc une connexion. La molécule s’ouvre dans le premier panneau vide, sinon dans le dernier panneau utilisé. Le haut du menu indique ce panneau avant le clic. Les recherches en échec n’y figurent pas.
+
+L’historique est conservé après la fermeture du programme dans `%LOCALAPPDATA%\MolecularStructureViewer\history.json`. Pour le vider, fermez le programme et supprimez ce fichier.
+
 Ouvrez **Aide → Mode d’emploi** ou appuyez sur **F1** pour retrouver les règles de recherche et d’export. **Aide → Log** ouvre le journal de la session. Chaque ligne affiche l’heure, le panneau et le résultat. Une recherche interrompue par la fermeture d’un panneau apparaît comme annulée. Les échecs apparaissent en rouge avec leur message.
 
 1. Saisissez un nom anglais dans chaque panneau, par exemple `caffeine` et `aspirin`, puis appuyez sur **Entrée** ou cliquez sur **Rechercher**. Si la recherche exacte échoue, l’application peut retrouver la casse du même titre Wikipédia.
@@ -46,14 +50,22 @@ dotnet build .\MolecularStructureViewer.slnx --configuration Release
 
 L’exécutable se trouve dans `MolecularStructureViewer\bin\Release\net10.0-windows\MolecularStructureViewer.exe`.
 
+Lancez les tests automatisés, qui utilisent des réponses Wikipédia simulées et ouvrent brièvement des fenêtres.
+
+```powershell
+dotnet test .\MolecularStructureViewer.slnx
+```
+
 ## Organisation du code
 
 | Rôle | Fichiers |
 | --- | --- |
 | Fenêtre principale et panneaux réutilisables | [MainForm.cs](MolecularStructureViewer/Forms/MainForm.cs), [MoleculeViewer.cs](MolecularStructureViewer/Controls/MoleculeViewer.cs) |
+| Historique des molécules affichées | [SearchHistory.cs](MolecularStructureViewer/Services/SearchHistory.cs), [Thumbnail.cs](MolecularStructureViewer/Services/Thumbnail.cs), [HistoryMenuItem.cs](MolecularStructureViewer/Controls/HistoryMenuItem.cs) |
 | Recherche de l’article et récupération du média Wikimedia | [WikipediaService.cs](MolecularStructureViewer/Services/WikipediaService.cs) |
 | Validation et rendu des illustrations | [SvgValidation.cs](MolecularStructureViewer/Services/SvgValidation.cs), [SvgPreview.cs](MolecularStructureViewer/Services/SvgPreview.cs), [PngPreview.cs](MolecularStructureViewer/Services/PngPreview.cs) |
 | Export du dessin vectoriel et de sa notice | [SvgExport.cs](MolecularStructureViewer/Services/SvgExport.cs) |
+| Tests automatisés | [MolecularStructureViewer.Tests](MolecularStructureViewer.Tests) |
 
 Tous les panneaux travaillent indépendamment et partagent le même service Wikipédia. Le rendu vectoriel utilise [SVG.NET 3.4.8](https://www.nuget.org/packages/Svg/3.4.8).
 

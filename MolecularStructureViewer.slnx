@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="MolecularStructureViewer/MolecularStructureViewer.csproj" />
+  <Project Path="MolecularStructureViewer.Tests/MolecularStructureViewer.Tests.csproj" />
 </Solution>

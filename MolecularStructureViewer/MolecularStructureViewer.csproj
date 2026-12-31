@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Svg" Version="3.4.8" />
+    <InternalsVisibleTo Include="MolecularStructureViewer.Tests" />
     <Compile Update="Controls\MoleculeViewer.cs">
       <SubType>UserControl</SubType>
     </Compile>

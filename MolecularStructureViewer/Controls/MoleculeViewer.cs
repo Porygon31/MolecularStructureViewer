@@ -59,7 +59,21 @@ namespace MolecularStructureViewer.Controls
             headerPanel.Controls.Add(closeButton);
         }
 
+        internal bool IsSearching => activeSearch is not null;
+
+        internal bool IsEmpty => displayedMolecule is null && !IsSearching;
+
+        internal byte[]? StructureThumbnail { get; private set; }
+
         internal void FocusSearch() => searchTextBox.Focus();
+
+        internal void Search(string name)
+        {
+            // Le curseur suit la recherche, pour que revenir dans un autre panneau le désigne comme dernier utilisé.
+            FocusSearch();
+            searchTextBox.Text = name;
+            searchButton.PerformClick();
+        }
 
         [Category("Appearance")]
         [Description("Titre affiché en haut du panneau.")]
@@ -142,11 +156,11 @@ namespace MolecularStructureViewer.Controls
 
                 Size area = structurePictureBox.ClientSize;
                 Size initialArea = area.Width > 1 && area.Height > 1 ? area : new Size(300, 300);
-                var (newPreview, image) = await Task.Run(() =>
+                var (newPreview, image, thumbnail) = await Task.Run(() =>
                 {
                     var newPreview = molecule.SvgContent is { } content ? new SvgPreview(content) : null;
                     Bitmap image = newPreview?.Draw(initialArea) ?? PngPreview.Decode(molecule.StructureImage);
-                    return (newPreview, image);
+                    return (newPreview, image, Thumbnail.TryCreate(image));
                 }, search.Token);
                 if (activeSearch != search)
                 {
@@ -156,6 +170,7 @@ namespace MolecularStructureViewer.Controls
 
                 ReplaceStructureImage(image);
                 displayedMolecule = molecule;
+                StructureThumbnail = thumbnail;
                 preview = newPreview;
                 renderedArea = initialArea;
                 Title = molecule.WikipediaTitle ?? molecule.Name;
@@ -205,8 +220,7 @@ namespace MolecularStructureViewer.Controls
                 if (window.SelectedTitle is { } title)
                 {
                     // La sélection emprunte le même parcours que la saisie manuelle, journal compris.
-                    searchTextBox.Text = title;
-                    searchButton.PerformClick();
+                    Search(title);
                 }
             };
 

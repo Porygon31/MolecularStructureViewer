@@ -16,7 +16,7 @@ namespace MolecularStructureViewer
 
             // Tous les panneaux partagent le service et son client HTTP.
             using var service = new WikipediaService();
-            using var mainForm = new MainForm(service);
+            using var mainForm = new MainForm(service, new SearchHistory(SearchHistory.DefaultPath));
             Application.Run(mainForm);
         }
     }
