@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Créer une application Windows en C# et WinForms capable de rechercher deux molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 privilégie les SVG originaux de Wikipédia anglophone et peut afficher le PNG original de Wikimedia en secours. La génération locale RDKit et le mode hybride sont prévus pour la V0.2.
+Créer une application Windows en C# et WinForms capable de rechercher plusieurs molécules par leur nom et d'afficher leurs formules topologiques 2D côte à côte. La V0.1.7 privilégie les SVG originaux de Wikipédia anglophone et peut afficher le PNG original de Wikimedia en secours. La génération locale RDKit et le mode hybride sont prévus pour la V0.2.
 
 La V0.1 est limitée à la visualisation comparative. Les fonctionnalités d'analyse chimique, de similarité, de 3D et d'historique persistant sont hors périmètre pour l'instant.
 
@@ -233,6 +233,9 @@ Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un derni
 - [x] Ajouter une commande **Aide** dans la barre d'outils pour expliquer la recherche par nom anglais, les formats d'image et l'export.
 - [x] Ajouter **Aide → Log** pour afficher les recherches des deux panneaux pendant la session, avec l'heure, l'état et un texte rouge en cas d'échec.
 - [x] Ouvrir les suggestions dans une fenêtre indépendante et relancer le titre choisi dans le panneau d'origine. Vérifier la fermeture, les recherches simultanées et le journal.
+- [x] Ajouter des panneaux `MoleculeViewer` depuis la barre d'outils. Réserver la croix de fermeture aux panneaux créés après A et B.
+- [x] Répartir les panneaux dans une grille qui adapte ses colonnes à la largeur et défile verticalement si nécessaire.
+- [x] Partager le service Wikipédia, identifier chaque panneau dans le journal et annuler ses opérations à sa fermeture. Vérifier les suggestions, les exports et la conservation des autres structures.
 - [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
 - [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Activer l'export lorsque le panneau affiche un SVG validé.
 - [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
@@ -241,6 +244,10 @@ Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un derni
 Sous Windows, le diazépam et l'aspirine ont été affichés simultanément, puis exportés avec leur notice d'attribution. Le lorazépam a aussi été affiché et exporté. Les trois exports ont été ouverts dans Inkscape 1.4.4 et les objets vectoriels ont été retrouvés. Des essais simulés ont confirmé le refus des redirections externes, la régénération des bitmaps au redimensionnement, l'annulation à la fermeture et la conservation des deux images après échec. Le concepteur Visual Studio a affiché les deux panneaux et leurs commandes SVG.
 
 Le titre de chaque panneau reprend le nom de la structure affichée. Un échec conserve le titre et l'image précédents.
+
+La commande **＋ Ajouter une molécule** crée un panneau et place le curseur dans son champ de recherche. Les lettres restent attribuées pendant la session, même après fermeture. Seuls les panneaux supplémentaires disposent d'une croix.
+
+Un essai WinForms en direct avec Wikipédia a affiché simultanément `caffeine`, `aspirin` et `diazepam`. Le quatrième panneau a affiché le PNG de `methoxyqualone` et sa fermeture a conservé les trois SVG. Les essais simulés ont couvert le redimensionnement de 640 × 420 à 1 600 × 860, le défilement avec 25 panneaux ouverts, le passage de Z à AA et le retour aux deux panneaux permanents. Ils ont aussi vérifié l'export SVG avec attribution, la fermeture pendant une recherche ou le chargement des suggestions et le statut d'annulation dans le journal.
 
 Le mode d'emploi s'ouvre depuis **Aide** et avec **F1** depuis chacun des champs de recherche. Les deux panneaux restent visibles à la taille minimale de la fenêtre.
 

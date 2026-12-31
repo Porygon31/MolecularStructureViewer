@@ -36,6 +36,31 @@ namespace MolecularStructureViewer.Controls
             structurePictureBox.SizeChanged += (_, _) => ScheduleResize();
         }
 
+        // Seuls les panneaux supplémentaires disposent d’une commande de fermeture.
+        internal MoleculeViewer(string panelName, Action<MoleculeViewer> closePanel) : this()
+        {
+            Title = panelName;
+            var closeButton = new Button
+            {
+                Name = "closeButton",
+                AccessibleName = $"Fermer le panneau {panelName}",
+                Text = "×",
+                Font = titleLabel.Font,
+                ForeColor = SystemColors.GrayText,
+                FlatStyle = FlatStyle.Flat,
+                Dock = DockStyle.Right,
+                Width = headerPanel.Height
+            };
+            closeButton.FlatAppearance.BorderSize = 0;
+            closeButton.FlatAppearance.MouseOverBackColor = Color.MistyRose;
+            closeButton.MouseEnter += (_, _) => closeButton.ForeColor = Color.Firebrick;
+            closeButton.MouseLeave += (_, _) => closeButton.ForeColor = SystemColors.GrayText;
+            closeButton.Click += (_, _) => closePanel(this);
+            headerPanel.Controls.Add(closeButton);
+        }
+
+        internal void FocusSearch() => searchTextBox.Focus();
+
         [Category("Appearance")]
         [Description("Titre affiché en haut du panneau.")]
         [DefaultValue("Molécule")]

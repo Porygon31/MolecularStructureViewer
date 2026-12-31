@@ -14,7 +14,7 @@ namespace MolecularStructureViewer
             // Applique la configuration WinForms du projet, notamment celle de la mise à l’échelle DPI.
             ApplicationConfiguration.Initialize();
 
-            // Les deux panneaux partagent le service et son client HTTP.
+            // Tous les panneaux partagent le service et son client HTTP.
             using var service = new WikipediaService();
             using var mainForm = new MainForm(service);
             Application.Run(mainForm);

@@ -1,6 +1,6 @@
 # MolecularStructureViewer
 
-MolecularStructureViewer est une application Windows en C# et WinForms pour comparer deux structures moléculaires 2D côte à côte. Chaque panneau recherche une molécule dans Wikipédia en anglais et affiche une illustration originale de Wikimedia. Les dessins vectoriels peuvent être exportés avec leur attribution.
+MolecularStructureViewer est une application Windows en C# et WinForms pour comparer plusieurs structures moléculaires 2D côte à côte. Chaque panneau recherche une molécule dans Wikipédia en anglais et affiche une illustration originale de Wikimedia. Les dessins vectoriels peuvent être exportés avec leur attribution.
 
 ## Démarrage rapide
 
@@ -16,7 +16,9 @@ Avec Visual Studio 2026 et la charge de travail **Développement .NET Desktop**,
 
 ## Comparer et exporter des structures
 
-Ouvrez **Aide → Mode d’emploi** ou appuyez sur **F1** pour retrouver les règles de recherche et d’export. **Aide → Log** ouvre le journal des recherches des deux panneaux pour la session en cours. Chaque ligne affiche l’heure, le panneau et le résultat. Les échecs apparaissent en rouge avec leur message.
+Les panneaux **Molécule A** et **Molécule B** sont permanents. Cliquez sur **＋ Ajouter une molécule** pour ouvrir un panneau supplémentaire et saisir directement un nom. La grille s’adapte à la largeur de la fenêtre et défile verticalement si nécessaire. Pour fermer un panneau ajouté, cliquez sur sa croix **×** en haut à droite.
+
+Ouvrez **Aide → Mode d’emploi** ou appuyez sur **F1** pour retrouver les règles de recherche et d’export. **Aide → Log** ouvre le journal de la session. Chaque ligne affiche l’heure, le panneau et le résultat. Une recherche interrompue par la fermeture d’un panneau apparaît comme annulée. Les échecs apparaissent en rouge avec leur message.
 
 1. Saisissez un nom anglais dans chaque panneau, par exemple `caffeine` et `aspirin`, puis appuyez sur **Entrée** ou cliquez sur **Rechercher**. Si la recherche exacte échoue, l’application peut retrouver la casse du même titre Wikipédia.
 2. Si la recherche échoue faute de correspondance, une fenêtre propose jusqu’à cinq titres de fiches chimiques de Wikipédia. Sélectionnez un titre et appuyez sur **Entrée** ou double-cliquez dessus. La recherche reprend dans le même panneau, qui conserve la dernière structure jusqu’au chargement de la suivante.
@@ -53,6 +55,6 @@ L’exécutable se trouve dans `MolecularStructureViewer\bin\Release\net10.0-win
 | Validation et rendu des illustrations | [SvgValidation.cs](MolecularStructureViewer/Services/SvgValidation.cs), [SvgPreview.cs](MolecularStructureViewer/Services/SvgPreview.cs), [PngPreview.cs](MolecularStructureViewer/Services/PngPreview.cs) |
 | Export du dessin vectoriel et de sa notice | [SvgExport.cs](MolecularStructureViewer/Services/SvgExport.cs) |
 
-Les deux panneaux travaillent indépendamment et partagent le même service Wikipédia. Le rendu vectoriel utilise [SVG.NET 3.4.8](https://www.nuget.org/packages/Svg/3.4.8).
+Tous les panneaux travaillent indépendamment et partagent le même service Wikipédia. Le rendu vectoriel utilise [SVG.NET 3.4.8](https://www.nuget.org/packages/Svg/3.4.8).
 
 La génération locale de structures avec RDKit et l’alignement automatique sont prévus dans la V0.2. Les étapes terminées, les vérifications et les travaux prévus figurent dans le [plan de développement](DEVELOPMENT_PLAN.md).

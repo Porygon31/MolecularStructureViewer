@@ -30,49 +30,69 @@ namespace MolecularStructureViewer.Forms
         /// </summary>
         private void InitializeComponent()
         {
+            comparisonViewport = new Panel();
             comparisonLayout = new TableLayoutPanel();
             leftMoleculeViewer = new MoleculeViewer();
             rightMoleculeViewer = new MoleculeViewer();
             mainToolStrip = new ToolStrip();
+            addMoleculeButton = new ToolStripButton();
+            toolbarSeparator = new ToolStripSeparator();
             helpButton = new ToolStripDropDownButton();
             helpInstructionsItem = new ToolStripMenuItem();
             searchLogItem = new ToolStripMenuItem();
             statusStrip = new StatusStrip();
             applicationStatusLabel = new ToolStripStatusLabel();
             sourceStatusLabel = new ToolStripStatusLabel();
+            comparisonViewport.SuspendLayout();
             comparisonLayout.SuspendLayout();
             mainToolStrip.SuspendLayout();
             statusStrip.SuspendLayout();
             SuspendLayout();
+
+            comparisonViewport.AutoScroll = true;
+            comparisonViewport.Controls.Add(comparisonLayout);
+            comparisonViewport.Dock = DockStyle.Fill;
+            comparisonViewport.Name = "comparisonViewport";
+            comparisonViewport.TabIndex = 0;
 
             comparisonLayout.ColumnCount = 2;
             comparisonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
             comparisonLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50F));
             comparisonLayout.Controls.Add(leftMoleculeViewer, 0, 0);
             comparisonLayout.Controls.Add(rightMoleculeViewer, 1, 0);
-            comparisonLayout.Dock = DockStyle.Fill;
+            comparisonLayout.Dock = DockStyle.Top;
             comparisonLayout.Name = "comparisonLayout";
-            comparisonLayout.Padding = new Padding(12);
+            comparisonLayout.Padding = new Padding(6);
             comparisonLayout.RowCount = 1;
             comparisonLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            comparisonLayout.Size = new Size(1184, 664);
             comparisonLayout.TabIndex = 0;
 
             leftMoleculeViewer.Dock = DockStyle.Fill;
-            leftMoleculeViewer.Margin = new Padding(0, 0, 6, 0);
+            leftMoleculeViewer.Margin = new Padding(6);
             leftMoleculeViewer.Name = "leftMoleculeViewer";
             leftMoleculeViewer.TabIndex = 0;
             leftMoleculeViewer.Title = "Molécule A";
 
             rightMoleculeViewer.Dock = DockStyle.Fill;
-            rightMoleculeViewer.Margin = new Padding(6, 0, 0, 0);
+            rightMoleculeViewer.Margin = new Padding(6);
             rightMoleculeViewer.Name = "rightMoleculeViewer";
             rightMoleculeViewer.TabIndex = 1;
             rightMoleculeViewer.Title = "Molécule B";
 
             mainToolStrip.Dock = DockStyle.Top;
             mainToolStrip.GripStyle = ToolStripGripStyle.Hidden;
-            mainToolStrip.Items.AddRange(new ToolStripItem[] { helpButton });
+            mainToolStrip.Items.AddRange(new ToolStripItem[] { addMoleculeButton, toolbarSeparator, helpButton });
             mainToolStrip.Name = "mainToolStrip";
+
+            addMoleculeButton.AccessibleName = "Ajouter une molécule";
+            addMoleculeButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            addMoleculeButton.Name = "addMoleculeButton";
+            addMoleculeButton.Padding = new Padding(6, 0, 6, 0);
+            addMoleculeButton.Text = "＋ Ajouter une molécule";
+            addMoleculeButton.Click += AddMoleculeButton_Click;
+
+            toolbarSeparator.Name = "toolbarSeparator";
 
             helpButton.AccessibleName = "Aide";
             helpButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
@@ -107,12 +127,13 @@ namespace MolecularStructureViewer.Forms
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1184, 711);
-            Controls.Add(comparisonLayout);
+            Controls.Add(comparisonViewport);
             Controls.Add(statusStrip);
             Controls.Add(mainToolStrip);
             MinimumSize = new Size(640, 420);
             Name = "MainForm";
             Text = "MolecularStructureViewer";
+            comparisonViewport.ResumeLayout(false);
             comparisonLayout.ResumeLayout(false);
             mainToolStrip.ResumeLayout(false);
             mainToolStrip.PerformLayout();
@@ -124,10 +145,13 @@ namespace MolecularStructureViewer.Forms
 
         #endregion
 
+        private Panel comparisonViewport;
         private TableLayoutPanel comparisonLayout;
         private MoleculeViewer leftMoleculeViewer;
         private MoleculeViewer rightMoleculeViewer;
         private ToolStrip mainToolStrip;
+        private ToolStripButton addMoleculeButton;
+        private ToolStripSeparator toolbarSeparator;
         private ToolStripDropDownButton helpButton;
         private ToolStripMenuItem helpInstructionsItem;
         private ToolStripMenuItem searchLogItem;

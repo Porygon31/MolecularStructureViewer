@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using Svg;
 
 namespace MolecularStructureViewer.Services
 {
@@ -22,7 +23,11 @@ namespace MolecularStructureViewer.Services
         private static readonly XName Symbol = XName.Get("symbol", SvgNamespace);
         private static readonly XName EditorView = XName.Get("namedview", SodipodiNamespace);
         private static readonly XName EditorGuide = XName.Get("guide", SodipodiNamespace);
-        private static readonly XName EditorBaseDirectory = XName.Get("docbase", SodipodiNamespace);
+        // Chemins notés par les éditeurs, sans effet sur le dessin. SVG.NET ignore l’espace de noms des attributs :
+        // inkscape:style agit comme style et doit rester contrôlé.
+        private static readonly HashSet<XName> EditorFilePaths =
+            [XName.Get("docbase", SodipodiNamespace), XName.Get("docname", SodipodiNamespace),
+                XName.Get("export-filename", InkscapeNamespace)];
         private static readonly XName ChemicalEditorDocument = XName.Get("cdml", "http://www.freesoftware.fsf.org/bkchem/cdml");
         private static readonly XName Image = XName.Get("image", SvgNamespace);
         private static readonly XName ImageLink = XName.Get("href", XlinkNamespace);
@@ -215,8 +220,8 @@ namespace MolecularStructureViewer.Services
                     string name = attribute.Name.LocalName;
                     string value = attribute.Value.Trim();
                     if (name.StartsWith("on", StringComparison.OrdinalIgnoreCase) || name is "base" or "src" ||
-                        !isMetadata && (value.Contains('@') ||
-                            value.Contains('\\') && !(attribute.Name == EditorBaseDirectory && element == root)))
+                        !isMetadata && (value.Contains('@') || value.Contains('\\')) &&
+                            !EditorFilePaths.Contains(attribute.Name))
                     {
                         throw new InvalidDataException("Le SVG contient une référence ou une action non autorisée.");
                     }
@@ -450,8 +455,9 @@ namespace MolecularStructureViewer.Services
 
             try
             {
-                var color = ColorTranslator.FromHtml(value);
-                return color.IsEmpty || color.R != color.G || color.G != color.B;
+                // Le convertisseur de SVG.NET comprend rgb(), mais seulement en minuscules.
+                return new SvgColourConverter().ConvertFromInvariantString(value.ToLowerInvariant()) is Color color &&
+                    (color.R != color.G || color.G != color.B);
             }
             catch (Exception exception) when (exception is ArgumentException or FormatException)
             {

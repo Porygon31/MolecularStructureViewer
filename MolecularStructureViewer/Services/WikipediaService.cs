@@ -16,7 +16,8 @@ namespace MolecularStructureViewer.Services
         private const string SvgMime = "image/svg+xml";
         private const string PngMime = "image/png";
         private readonly HttpClient client;
-        private readonly SemaphoreSlim requestGate = new(1);
+        // Wikimedia demande au plus deux téléchargements de fichiers simultanés par client.
+        private readonly SemaphoreSlim requestGate = new(2);
 
         public WikipediaService() : this(new SocketsHttpHandler
         {
@@ -47,17 +48,7 @@ namespace MolecularStructureViewer.Services
                 throw new WikipediaSearchException("Saisissez un seul titre d’article Wikipédia valide.");
             }
 
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(20));
-            try
-            {
-                return await SearchAsync(query, timeout.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException exception)
-                when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException("Délai d’attente Wikipédia dépassé.", exception);
-            }
+            return await SearchAsync(query, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task<Molecule> SearchAsync(string query, CancellationToken token)
@@ -304,6 +295,9 @@ namespace MolecularStructureViewer.Services
             await requestGate.WaitAsync(token).ConfigureAwait(false);
             try
             {
+                // Le délai commence après l’attente. Un panneau bloqué retarde les autres sans les faire échouer.
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                timeout.CancelAfter(TimeSpan.FromSeconds(20));
                 for (int redirects = 0; redirects <= 3; redirects++)
                 {
                     if (!(mime is null ? IsWikipediaApi(uri) :
@@ -312,7 +306,7 @@ namespace MolecularStructureViewer.Services
                         throw new InvalidDataException("Wikimedia a proposé une adresse non autorisée.");
                     }
 
-                    using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token)
+                    using var response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                         .ConfigureAwait(false);
                     if (response.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or
                         HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect)
@@ -336,11 +330,11 @@ namespace MolecularStructureViewer.Services
                     {
                         throw new InvalidDataException("La réponse Wikimedia est trop volumineuse.");
                     }
-                    await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
+                    await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
                     using var bytes = new MemoryStream();
                     byte[] buffer = new byte[8192];
                     int count;
-                    while ((count = await stream.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
+                    while ((count = await stream.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
                     {
                         if (bytes.Length + count > maximumBytes)
                         {
@@ -352,6 +346,10 @@ namespace MolecularStructureViewer.Services
                 }
 
                 throw new InvalidDataException("Trop de redirections Wikimedia.");
+            }
+            catch (OperationCanceledException exception) when (!token.IsCancellationRequested)
+            {
+                throw new TimeoutException("Délai d’attente Wikipédia dépassé.", exception);
             }
             finally
             {

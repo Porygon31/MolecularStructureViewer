@@ -7,6 +7,7 @@ namespace MolecularStructureViewer.Controls
         private void InitializeComponent()
         {
             panelLayout = new TableLayoutPanel();
+            headerPanel = new Panel();
             titleLabel = new Label();
             structurePictureBox = new PictureBox();
             displayedStructureLabel = new Label();
@@ -17,13 +18,14 @@ namespace MolecularStructureViewer.Controls
             statusLabel = new Label();
             previousSearchLabel = new Label();
             panelLayout.SuspendLayout();
+            headerPanel.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)structurePictureBox).BeginInit();
             SuspendLayout();
 
             panelLayout.ColumnCount = 2;
             panelLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
             panelLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            panelLayout.Controls.Add(titleLabel, 0, 0);
+            panelLayout.Controls.Add(headerPanel, 0, 0);
             panelLayout.Controls.Add(structurePictureBox, 0, 1);
             panelLayout.Controls.Add(displayedStructureLabel, 0, 2);
             panelLayout.Controls.Add(sourceLink, 0, 3);
@@ -44,17 +46,23 @@ namespace MolecularStructureViewer.Controls
             panelLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panelLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             panelLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            panelLayout.SetColumnSpan(titleLabel, 2);
+            panelLayout.SetColumnSpan(headerPanel, 2);
             panelLayout.SetColumnSpan(structurePictureBox, 2);
             panelLayout.SetColumnSpan(displayedStructureLabel, 2);
             panelLayout.SetColumnSpan(statusLabel, 2);
             panelLayout.SetColumnSpan(previousSearchLabel, 2);
             panelLayout.TabIndex = 0;
 
+            headerPanel.Controls.Add(titleLabel);
+            headerPanel.Dock = DockStyle.Fill;
+            headerPanel.Margin = new Padding(0, 0, 0, 12);
+            headerPanel.Name = "headerPanel";
+            headerPanel.Size = new Size(100, 26);
+            headerPanel.TabIndex = 0;
+
             titleLabel.AutoEllipsis = true;
             titleLabel.Dock = DockStyle.Fill;
             titleLabel.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
-            titleLabel.Margin = new Padding(0, 0, 0, 12);
             titleLabel.Name = "titleLabel";
             titleLabel.Size = new Size(100, 26);
             titleLabel.TabIndex = 0;
@@ -139,6 +147,7 @@ namespace MolecularStructureViewer.Controls
             Size = new Size(540, 620);
             panelLayout.ResumeLayout(false);
             panelLayout.PerformLayout();
+            headerPanel.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)structurePictureBox).EndInit();
             ResumeLayout(false);
         }
@@ -146,6 +155,7 @@ namespace MolecularStructureViewer.Controls
         #endregion
 
         private TableLayoutPanel panelLayout;
+        private Panel headerPanel;
         private Label titleLabel;
         private PictureBox structurePictureBox;
         private Label displayedStructureLabel;
