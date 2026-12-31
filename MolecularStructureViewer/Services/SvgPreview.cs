@@ -3,10 +3,16 @@ using Svg;
 
 namespace MolecularStructureViewer.Services
 {
+    /// <summary>
+    /// Dessine un SVG déjà contrôlé par SvgValidation, grâce à la bibliothèque SVG.NET. Le panneau garde cet objet pour
+    /// redessiner la molécule quand sa taille change.
+    /// </summary>
     internal sealed class SvgPreview
     {
         private readonly SvgDocument document;
 
+        // Par précaution, interdit à SVG.NET de charger quoi que ce soit hors du dessin.
+        // Ce constructeur statique ne s’exécute qu’une fois, avant le premier usage.
         static SvgPreview()
         {
             SvgDocument.ResolveExternalElements = ExternalType.None;
@@ -28,6 +34,7 @@ namespace MolecularStructureViewer.Services
             }
         }
 
+        /// <summary>Crée la plus grande image qui tient dans la zone, sans déformer le dessin.</summary>
         public Bitmap Draw(Size area)
         {
             try
@@ -39,6 +46,7 @@ namespace MolecularStructureViewer.Services
                     throw new InvalidDataException("Dimensions du SVG invalides.");
                 }
 
+                // Limite la taille de l’image, et donc la mémoire utilisée.
                 var bounded = new Size(Math.Min(area.Width, 4096), Math.Min(area.Height, 4096));
                 // Une seule dimension imposée à SVG.NET conserve le rapport d’origine.
                 Bitmap? bitmap = bounded.Width / natural.Width <= bounded.Height / natural.Height

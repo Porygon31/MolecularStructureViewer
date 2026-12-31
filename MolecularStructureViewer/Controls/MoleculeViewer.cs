@@ -12,27 +12,51 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Controls
 {
+    /// <summary>
+    /// Un panneau : il cherche une molécule, affiche son dessin et permet de l’exporter. Chaque panneau travaille seul.
+    /// </summary>
+    /// <remarks>
+    /// Vide, le panneau montre un cadre en pointillé avec la recherche au centre. Rempli, il montre le dessin sur une plaque
+    /// blanche et, dessous, une bande avec la recherche, l’export, la source et l’état.
+    ///
+    /// Trois fonctions portent l’essentiel :
+    /// - SearchButton_Click mène la recherche, du clic à l’affichage ;
+    /// - OnLayout place les éléments à chaque changement de taille ;
+    /// - OnPaint dessine le cadre ou la bande.
+    /// Windows appelle de lui-même les fonctions dont le nom commence par On.
+    ///
+    /// Un SVG est redessiné quand le panneau change de taille, pour rester net. Un PNG est seulement agrandi ou réduit.
+    /// </remarks>
     public partial class MoleculeViewer : UserControl
     {
+        // Recherche en cours, ou null. Un panneau n’en mène qu’une à la fois.
         private CancellationTokenSource? activeSearch;
         private SearchSuggestionsForm? suggestionsForm;
         private string? lastSearchName;
+        // Attend que la taille du panneau se stabilise avant de redessiner un SVG.
         private readonly System.Windows.Forms.Timer resizeTimer = new() { Interval = 150 };
+        // Molécule affichée, ou null si le panneau est vide.
         private Molecule? displayedMolecule;
+        // Dessin SVG affiché, ou null pour un PNG, puis taille pour laquelle l’image a été dessinée.
         private SvgPreview? preview;
         private Size renderedArea;
         private bool resizeInProgress;
         private bool isHistoryTarget;
         private bool statusIsError;
+        // Emplacements de la plaque et de la bande, calculés par OnLayout et repris par OnPaint.
         private Rectangle plate;
         private Rectangle strip;
+        // Le curseur se trouve dans ce panneau.
         private bool isActive;
         private bool canClose;
+        // Petite zone autour du clic sur le titre, vide si aucun déplacement ne se prépare.
         private Rectangle dragStart;
 
+        // Cet attribut, répété plus bas, empêche Visual Studio d’enregistrer la valeur dans le fichier Designer.
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal WikipediaService? SearchService { get; set; }
 
+        // Événements suivis par la fenêtre principale. SearchCompleted donne le message d’erreur, ou null en cas de succès.
         internal event Action<string>? SearchStarted;
         internal event Action<string?>? SearchCompleted;
         internal event Action? CloseRequested;
@@ -48,6 +72,7 @@ namespace MolecularStructureViewer.Controls
             sourceLink.Font = statusLabel.Font = previousSearchLabel.Font = Theme.SmallFont;
             closeButton.Font = new Font("Segoe UI", 13F);
             ApplyTheme();
+            // Dès que le nom change, les suggestions ouvertes ne lui correspondent plus.
             searchTextBox.TextChanged += (_, _) => suggestionsForm?.Close();
             resizeTimer.Tick += ResizeTimer_Tick;
             structurePictureBox.SizeChanged += (_, _) => ScheduleResize();
@@ -57,6 +82,7 @@ namespace MolecularStructureViewer.Controls
 
         internal bool IsEmpty => displayedMolecule is null && !IsSearching;
 
+        /// <summary>Miniature de la structure affichée, pour l’historique. null s’il n’y en a pas.</summary>
         internal byte[]? StructureThumbnail { get; private set; }
 
         // Un panneau vide est déjà nommé par la ligne jaune de l’historique : il n’a pas besoin du repère.
@@ -86,6 +112,9 @@ namespace MolecularStructureViewer.Controls
 
         internal void FocusSearch() => searchTextBox.Focus();
 
+        /// <summary>
+        /// Lance une recherche comme si ce nom venait d’être saisi. Sert à l’historique et aux suggestions.
+        /// </summary>
         internal void Search(string name)
         {
             // Le curseur suit la recherche, pour que revenir dans un autre panneau le désigne comme dernier utilisé.
@@ -104,6 +133,9 @@ namespace MolecularStructureViewer.Controls
             set => titleLabel.Text = value;
         }
 
+        /// <summary>
+        /// Applique les couleurs selon l’état du panneau : vide ou rempli, actif ou non, en erreur ou non.
+        /// </summary>
         private void ApplyTheme()
         {
             BackColor = Theme.Window;
@@ -143,6 +175,10 @@ namespace MolecularStructureViewer.Controls
             ApplyTheme();
         }
 
+        /// <summary>
+        /// Place tous les éléments, à chaque changement de taille ou d’état.
+        /// LogicalToDeviceUnits adapte une longueur à l’échelle de l’écran.
+        /// </summary>
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
@@ -163,6 +199,7 @@ namespace MolecularStructureViewer.Controls
             int top = titleHeight + gap;
             if (isEmpty)
             {
+                // Panneau vide : la recherche au centre du cadre et l’état en bas.
                 plate = new Rectangle(area.X, top, area.Width, Height - top);
                 int margin = LogicalToDeviceUnits(16);
                 int width = Math.Min(LogicalToDeviceUnits(280), plate.Width - 2 * margin);
@@ -176,6 +213,7 @@ namespace MolecularStructureViewer.Controls
             }
             else
             {
+                // Panneau rempli : la bande se cale en bas et la plaque occupe le reste.
                 int margin = LogicalToDeviceUnits(12);
                 Size exportSize = exportButton.GetPreferredSize(Size.Empty);
                 int height = 2 * margin + 2 * gap + fieldHeight + exportSize.Height + lineHeight;
@@ -245,8 +283,10 @@ namespace MolecularStructureViewer.Controls
         // Se produit quand le bouton est relâché, mais aussi quand Windows interrompt le geste.
         private void TitleLabel_MouseCaptureChanged(object? sender, EventArgs e) => dragStart = Rectangle.Empty;
 
+        // Le cadre du champ dépasse la zone de texte. Un clic sur le bord doit aussi y placer le curseur.
         private void SearchField_Click(object? sender, EventArgs e) => FocusSearch();
 
+        // Contour du champ, jaune et plus épais quand le curseur s’y trouve.
         private void SearchField_Paint(object? sender, PaintEventArgs e)
         {
             using var border = new Pen(searchTextBox.Focused ? Theme.Accent : Theme.Outline,
@@ -286,6 +326,14 @@ namespace MolecularStructureViewer.Controls
             }
         }
 
+        /// <summary>
+        /// Mène une recherche complète : Wikipédia, dessin de l’image, puis affichage ou message d’erreur. En cas d’échec,
+        /// la structure précédente reste affichée.
+        /// </summary>
+        /// <remarks>
+        /// Le panneau peut être fermé pendant chaque attente (await). activeSearch ne désigne alors plus cette recherche, et
+        /// la réponse est ignorée.
+        /// </remarks>
         private async void SearchButton_Click(object? sender, EventArgs e)
         {
             if (activeSearch is not null || SearchService is not { } service)
@@ -323,7 +371,9 @@ namespace MolecularStructureViewer.Controls
                 }
 
                 Size area = structurePictureBox.ClientSize;
+                // Une zone trop petite pour dessiner reçoit une taille provisoire, corrigée ensuite.
                 Size initialArea = area.Width > 1 && area.Height > 1 ? area : new Size(300, 300);
+                // Le dessin se fait en arrière-plan, pour ne pas figer la fenêtre.
                 var (newPreview, image, thumbnail) = await Task.Run(() =>
                 {
                     var newPreview = molecule.SvgContent is { } content ? new SvgPreview(content) : null;
@@ -336,6 +386,7 @@ namespace MolecularStructureViewer.Controls
                     return;
                 }
 
+                // Tout a réussi : la nouvelle molécule remplace la précédente.
                 ReplaceStructureImage(image);
                 displayedMolecule = molecule;
                 StructureThumbnail = thumbnail;
@@ -349,10 +400,12 @@ namespace MolecularStructureViewer.Controls
                 IsHistoryTarget = isHistoryTarget;
                 SetStatus(!isSvg ? "Image PNG, sans export SVG."
                     : molecule.UsesColor ? "Le SVG d’origine contient des couleurs." : "Structure chargée.");
+                // La plaque peut avoir changé de taille, car un panneau vide n’a pas de bande.
                 ScheduleResize();
             }
             catch (Exception exception) when (GetSearchErrorMessage(exception) is { } message)
             {
+                // Seules les erreurs prévues arrivent ici. Une autre révélerait un défaut du programme et n’est pas masquée.
                 if (activeSearch != search)
                 {
                     return;
@@ -372,12 +425,14 @@ namespace MolecularStructureViewer.Controls
 
             // Le chargement n’est terminé qu’après le rendu de l’image dans le panneau.
             SearchCompleted?.Invoke(error);
+            // Inutile de proposer des titres si l’utilisateur a déjà commencé à saisir autre chose.
             if (noResult is not null && searchTextBox.Text.Trim() == name)
             {
                 ShowSuggestions(service, name, noResult.ArticleTitle);
             }
         }
 
+        /// <summary>Ouvre la fenêtre des suggestions. Un titre choisi relance la recherche dans ce panneau.</summary>
         private void ShowSuggestions(WikipediaService service, string name, string? failedTitle)
         {
             var window = new SearchSuggestionsForm(service, name, failedTitle);
@@ -403,6 +458,7 @@ namespace MolecularStructureViewer.Controls
             window.Show(FindForm());
         }
 
+        /// <summary>Affiche l’état du panneau. Une erreur masque la recherche précédente et prend toute la ligne.</summary>
         private void SetStatus(string message, bool isError = false)
         {
             statusIsError = isError;
@@ -412,6 +468,7 @@ namespace MolecularStructureViewer.Controls
             PerformLayout();
         }
 
+        /// <summary>Traduit une erreur en message pour l’utilisateur. Renvoie null si elle n’était pas prévue.</summary>
         private static string? GetSearchErrorMessage(Exception exception) => exception switch
         {
             WikipediaSearchException known => known.Message,
@@ -433,6 +490,7 @@ namespace MolecularStructureViewer.Controls
             _ => null
         };
 
+        /// <summary>Prévoit de redessiner le SVG. Chaque nouveau changement de taille fait repartir l’attente.</summary>
         private void ScheduleResize()
         {
             if (preview is not null && structurePictureBox.ClientSize != renderedArea)
@@ -442,6 +500,7 @@ namespace MolecularStructureViewer.Controls
             }
         }
 
+        /// <summary>Redessine le SVG à la taille actuelle, en arrière-plan.</summary>
         private async void ResizeTimer_Tick(object? sender, EventArgs e)
         {
             resizeTimer.Stop();
@@ -473,6 +532,7 @@ namespace MolecularStructureViewer.Controls
             finally
             {
                 resizeInProgress = false;
+                // La molécule ou la taille a changé pendant le dessin : recommencer.
                 if (preview is not null && (preview != current || area != structurePictureBox.ClientSize))
                 {
                     ScheduleResize();
@@ -480,6 +540,7 @@ namespace MolecularStructureViewer.Controls
             }
         }
 
+        /// <summary>Enregistre le dessin affiché et sa notice d’attribution.</summary>
         public void ExportToSvg(string filePath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
@@ -498,6 +559,7 @@ namespace MolecularStructureViewer.Controls
                 return;
             }
 
+            // Propose le nom du fichier original, sans les signes interdits par Windows.
             char[] invalid = Path.GetInvalidFileNameChars();
             using var dialog = new SaveFileDialog
             {
@@ -533,12 +595,14 @@ namespace MolecularStructureViewer.Controls
                 }
                 catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
                 {
+                    // Le navigateur n’a pas pu s’ouvrir : afficher l’adresse.
                     MessageBox.Show(FindForm(), source.FilePageUrl.AbsoluteUri, "Fiche Wikimedia",
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
         }
 
+        /// <summary>Change l’image affichée et libère aussitôt la mémoire de la précédente.</summary>
         private void ReplaceStructureImage(Image? replacement)
         {
             Image? previous = structurePictureBox.Image;

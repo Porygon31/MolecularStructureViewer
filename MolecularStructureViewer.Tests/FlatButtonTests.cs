@@ -2,6 +2,7 @@ using MolecularStructureViewer.Controls;
 
 namespace MolecularStructureViewer.Tests
 {
+    /// <summary>Vérifie que le texte d’un bouton est dessiné après son icône, sans la recouvrir.</summary>
     [TestClass]
     public class FlatButtonTests
     {

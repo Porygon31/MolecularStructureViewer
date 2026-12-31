@@ -2,6 +2,10 @@ using System.Runtime.ExceptionServices;
 
 namespace MolecularStructureViewer.Tests
 {
+    /// <summary>
+    /// Outils des tests qui ont besoin d’une vraie fenêtre. Elle s’ouvre hors de l’écran. Ces tests portent l’attribut
+    /// STATestMethod, le mode d’exécution exigé par les fenêtres.
+    /// </summary>
     internal static class Ui
     {
         // Une vraie boucle de messages est nécessaire : DoEvents retire le contexte qui ramène les await sur l’interface.

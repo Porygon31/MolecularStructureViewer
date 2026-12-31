@@ -4,6 +4,10 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Tests
 {
+    /// <summary>
+    /// Vérifie le fichier de l’historique : ordre, limite de 10, doublons, fichier abîmé et dates affichées. Chaque test
+    /// travaille dans un dossier temporaire, jamais dans l’historique de l’utilisateur.
+    /// </summary>
     [TestClass]
     public class SearchHistoryTests
     {

@@ -8,6 +8,7 @@ namespace MolecularStructureViewer.Tests
 {
     /// <summary>
     /// Répond comme Wikipédia et Wikimedia, avec le même dessin SVG pour chaque molécule demandée.
+    /// Les tests n’ont ainsi pas besoin d’Internet.
     /// </summary>
     internal sealed class FakeWikipedia : HttpMessageHandler
     {

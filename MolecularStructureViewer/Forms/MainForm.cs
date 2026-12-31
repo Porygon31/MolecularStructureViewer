@@ -3,16 +3,33 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Forms
 {
+    /// <summary>
+    /// Fenêtre principale : l’historique à gauche, la grille des panneaux à droite et l’état en bas.
+    /// </summary>
+    /// <remarks>
+    /// Chaque panneau est un MoleculeViewer, qui cherche et affiche seul sa molécule. Cette fenêtre s’occupe de ce qui les
+    /// concerne tous : les ajouter, les disposer, les déplacer et les fermer, tenir le journal et l’historique, et choisir
+    /// celui où rouvrir une molécule.
+    ///
+    /// L’ordre des panneaux dans comparisonLayout.Controls est celui de la grille, ligne par ligne.
+    /// Les contrôles de départ sont créés dans MainForm.Designer.cs, un fichier que Visual Studio réécrit.
+    /// </remarks>
     public partial class MainForm : Form
     {
+        // Journal de la session, affiché par Aide → Log. Il n’est pas enregistré.
         internal readonly List<SearchLogEntry> searchLog = [];
+        // Fenêtre du journal, ou null si elle est fermée.
         private SearchLogForm? searchLogForm;
         private readonly WikipediaService? searchService;
         private readonly SearchHistory? history;
+        // Dernier panneau où l’utilisateur a travaillé.
         private MoleculeViewer? lastUsedViewer;
+        // Panneau en cours de déplacement à la souris, sinon null.
         private MoleculeViewer? draggedViewer;
+        // Les panneaux du départ, A et B, portent les numéros 1 et 2.
         private int nextPanelNumber = 3;
 
+        /// <summary>Prépare la fenêtre et ses deux premiers panneaux.</summary>
         public MainForm()
         {
             InitializeComponent();
@@ -30,6 +47,7 @@ namespace MolecularStructureViewer.Forms
             ApplyTheme();
         }
 
+        /// <summary>Relie la fenêtre à Wikipédia et à l’historique enregistré.</summary>
         internal MainForm(WikipediaService searchService, SearchHistory history) : this()
         {
             this.searchService = searchService;
@@ -39,6 +57,7 @@ namespace MolecularStructureViewer.Forms
             rightMoleculeViewer.SearchService = searchService;
         }
 
+        /// <summary>Applique les couleurs, au démarrage puis chaque fois que celles de Windows changent.</summary>
         private void ApplyTheme()
         {
             BackColor = comparisonViewport.BackColor = statusPanel.BackColor = Theme.Window;
@@ -69,6 +88,7 @@ namespace MolecularStructureViewer.Forms
             historyList.Invalidate();
         }
 
+        /// <summary>Ajoute un panneau vide à la fin de la grille et y place le curseur.</summary>
         private void AddMoleculeButton_Click(object? sender, EventArgs e)
         {
             int number = nextPanelNumber++;
@@ -89,6 +109,7 @@ namespace MolecularStructureViewer.Forms
             viewer.FocusSearch();
         }
 
+        /// <summary>Ferme un panneau. Sa recherche en cours, s’il y en a une, est annulée.</summary>
         private void ClosePanel(MoleculeViewer viewer)
         {
             comparisonLayout.Controls.Remove(viewer);
@@ -106,6 +127,7 @@ namespace MolecularStructureViewer.Forms
             comparisonViewport.ScrollControlIntoView(viewer);
         }
 
+        /// <summary>Suit un panneau déplacé à la souris, jusqu’à ce que le bouton soit relâché. Échap annule.</summary>
         private void DragPanel(MoleculeViewer viewer)
         {
             draggedViewer = viewer;
@@ -124,6 +146,7 @@ namespace MolecularStructureViewer.Forms
         // Windows rappelle cette méthode même si la souris ne bouge pas : la grille continue donc de défiler.
         private void ComparisonViewport_DragOver(object? sender, DragEventArgs e)
         {
+            // Ce qui vient d’un autre programme est refusé.
             if (draggedViewer is null)
             {
                 return;
@@ -131,14 +154,17 @@ namespace MolecularStructureViewer.Forms
 
             e.Effect = DragDropEffects.Move;
             var mouse = new Point(e.X, e.Y);
+            // Près du haut ou du bas, fait défiler la grille.
             int y = comparisonViewport.PointToClient(mouse).Y;
             int edge = LogicalToDeviceUnits(40);
             int step = y < edge ? -LogicalToDeviceUnits(12) : y > comparisonViewport.ClientSize.Height - edge ? LogicalToDeviceUnits(12) : 0;
             if (step != 0)
             {
+                // Cette position se lit en négatif, mais s’écrit en positif.
                 comparisonViewport.AutoScrollPosition = new Point(0, step - comparisonViewport.AutoScrollPosition.Y);
             }
 
+            // Place le trait jaune là où le panneau irait.
             var drop = FindDrop(draggedViewer, comparisonLayout.PointToClient(mouse));
             if (drop is { Line: var line })
             {
@@ -173,6 +199,7 @@ namespace MolecularStructureViewer.Forms
                 return null;
             }
 
+            // Sur la moitié droite d’un panneau, se placer après lui. Sur la moitié gauche, se placer avant.
             bool isAfter = point.X >= hovered.Left + hovered.Width / 2;
             int current = panels.GetChildIndex(dragged);
             int index = panels.GetChildIndex(hovered) + (isAfter ? 1 : 0);
@@ -191,6 +218,7 @@ namespace MolecularStructureViewer.Forms
             return (index, new Rectangle(border - width / 2, hovered.Top, width, hovered.Height));
         }
 
+        /// <summary>Donne les lettres d’un panneau : 1 devient A, 26 devient Z et 27 devient AA.</summary>
         private static string GetPanelLabel(int number)
         {
             // Après Z, poursuivre avec AA, AB… sans réattribuer les lettres du journal.
@@ -204,11 +232,14 @@ namespace MolecularStructureViewer.Forms
             return label;
         }
 
+        /// <summary>Répartit les panneaux en lignes et en colonnes selon la largeur de la fenêtre.</summary>
         private void ArrangePanels()
         {
             int count = comparisonLayout.Controls.Count;
+            // Nombre de panneaux par ligne, si chacun garde 300 pixels de large : toujours au moins deux.
             // Utiliser la largeur extérieure évite de changer de grille à l’apparition du défilement.
             int capacity = Math.Max(2, (comparisonViewport.Width - comparisonLayout.Padding.Horizontal) / LogicalToDeviceUnits(300));
+            // Divisions arrondies vers le haut : quatre panneaux, à trois au plus par ligne, donnent deux lignes de deux.
             int rows = (count + capacity - 1) / capacity;
             int columns = (count + rows - 1) / rows;
 
@@ -229,17 +260,20 @@ namespace MolecularStructureViewer.Forms
                 }
             }
 
+            // Il reste toujours au moins deux panneaux. La touche Tab suit l’ordre de la grille.
             foreach (var viewer in comparisonLayout.Controls.OfType<MoleculeViewer>())
             {
                 viewer.CanClose = count > 2;
                 viewer.TabIndex = comparisonLayout.Controls.GetChildIndex(viewer);
             }
 
+            // À partir de deux lignes, les panneaux gardent une hauteur lisible et la grille défile si la place manque.
             int minimumHeight = rows > 1 ? rows * LogicalToDeviceUnits(340) : 0;
             comparisonLayout.Height = Math.Max(comparisonViewport.ClientSize.Height, minimumHeight);
             comparisonLayout.ResumeLayout();
         }
 
+        /// <summary>Raccourcis : F1 ouvre l’aide, Alt+← et Alt+→ déplacent le panneau où se trouve le curseur.</summary>
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (keyData == Keys.F1)
@@ -253,6 +287,7 @@ namespace MolecularStructureViewer.Forms
                 && comparisonLayout.Controls.OfType<MoleculeViewer>().FirstOrDefault(viewer => viewer.ContainsFocus) is { } focused)
             {
                 int index = comparisonLayout.Controls.GetChildIndex(focused) + (keyData == (Keys.Alt | Keys.Left) ? -1 : 1);
+                // Au bord de la grille, le panneau reste à sa place.
                 MovePanel(focused, Math.Clamp(index, 0, comparisonLayout.Controls.Count - 1));
                 return true;
             }
@@ -260,6 +295,7 @@ namespace MolecularStructureViewer.Forms
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        /// <summary>Relie un panneau au journal, à l’historique et à la grille.</summary>
         private void TrackPanel(MoleculeViewer viewer)
         {
             string panelName = viewer.Title;
@@ -277,6 +313,7 @@ namespace MolecularStructureViewer.Forms
             {
                 lastUsedViewer = viewer;
                 pendingIndex = searchLog.Count;
+                // Avec deux panneaux seulement, le journal précise aussi le côté.
                 string panel = comparisonLayout.Controls.Count > 2 ? panelName
                     : $"{panelName} · {(comparisonLayout.Controls.GetChildIndex(viewer) == 0 ? "Gauche" : "Droite")}";
                 searchLog.Add(new SearchLogEntry(DateTime.Now, panel, name, "En cours…", IsError: false));
@@ -285,6 +322,7 @@ namespace MolecularStructureViewer.Forms
             };
             viewer.SearchCompleted += error =>
             {
+                // Une recherche réussie entre dans l’historique. Un échec figure seulement dans le journal.
                 FinishEntry(error is null ? "Structure chargée." : $"Échec · {error}", error is not null);
                 if (error is null && history?.Add(
                     new SearchHistoryEntry(viewer.Title, DateTime.Now, viewer.StructureThumbnail)) is bool saved)
@@ -295,6 +333,8 @@ namespace MolecularStructureViewer.Forms
             };
             viewer.Disposed += (_, _) => FinishEntry("Recherche annulée · panneau fermé.", false);
 
+            // Complète la ligne du journal écrite au début de la recherche. Ne fait rien sans recherche en cours, ni pendant
+            // la fermeture du programme.
             void FinishEntry(string status, bool isError)
             {
                 if (pendingIndex is not int index || Disposing)
@@ -308,6 +348,7 @@ namespace MolecularStructureViewer.Forms
             }
         }
 
+        /// <summary>Met à jour la liste de l’historique, masquée tant qu’elle est vide.</summary>
         private void ShowHistory()
         {
             if (history is not null)
@@ -339,6 +380,10 @@ namespace MolecularStructureViewer.Forms
             }
         }
 
+        /// <summary>
+        /// Choisit où rouvrir une molécule : le premier panneau vide, sinon le dernier utilisé, sinon le premier disponible.
+        /// </summary>
+        /// <returns>null si une recherche est en cours dans tous les panneaux.</returns>
         private MoleculeViewer? FindHistoryTarget()
         {
             MoleculeViewer[] viewers = [.. comparisonLayout.Controls.OfType<MoleculeViewer>()];
@@ -347,6 +392,7 @@ namespace MolecularStructureViewer.Forms
                 ?? viewers.FirstOrDefault(viewer => !viewer.IsSearching);
         }
 
+        /// <summary>Rouvre une molécule de l’historique en relançant sa recherche.</summary>
         private void Replay(SearchHistoryEntry entry)
         {
             if (FindHistoryTarget() is { } viewer)
@@ -361,6 +407,7 @@ namespace MolecularStructureViewer.Forms
 
         private void SearchLogItem_Click(object? sender, EventArgs e)
         {
+            // Le journal est déjà ouvert : le ramener au premier plan.
             if (searchLogForm is { } openedLog)
             {
                 if (openedLog.WindowState == FormWindowState.Minimized)

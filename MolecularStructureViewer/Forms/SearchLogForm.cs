@@ -3,8 +3,10 @@ using MolecularStructureViewer.Controls;
 
 namespace MolecularStructureViewer.Forms
 {
+    /// <summary>Une ligne du journal : heure, panneau, nom cherché et résultat.</summary>
     internal sealed record SearchLogEntry(DateTime StartedAt, string Panel, string SearchName, string Status, bool IsError);
 
+    /// <summary>Fenêtre ouverte par Aide → Log : toutes les recherches de la session, les échecs en rouge.</summary>
     internal sealed class SearchLogForm : Form
     {
         private readonly RichTextBox logTextBox = new()
@@ -35,9 +37,11 @@ namespace MolecularStructureViewer.Forms
             ResumeLayout(performLayout: true);
         }
 
+        /// <summary>Réécrit tout le journal, puis montre la dernière ligne.</summary>
         internal void DisplayEntries(IReadOnlyList<SearchLogEntry> entries)
         {
             var text = new StringBuilder();
+            // Place de chaque échec dans le texte, pour le colorer ensuite.
             var errors = new List<(int Start, int Length)>();
             foreach (var entry in entries)
             {

@@ -4,6 +4,10 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Tests
 {
+    /// <summary>
+    /// Vérifie la liste de l’historique : ouverture d’une ligne à la souris et au clavier, miniatures, taille du texte et
+    /// lecture par un lecteur d’écran. Les clics et les touches sont des messages Windows envoyés directement à la liste.
+    /// </summary>
     [TestClass]
     public class HistoryListTests
     {

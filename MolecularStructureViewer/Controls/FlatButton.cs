@@ -13,6 +13,8 @@ namespace MolecularStructureViewer.Controls
         [DefaultValue("")]
         public string Icon { get; set; } = "";
 
+        // Windows appelle de lui-même les fonctions dont le nom commence par On, ici quand la souris arrive sur le bouton.
+        // Invalidate lui demande de redessiner le bouton, pour changer la couleur de son fond.
         protected override void OnMouseEnter(EventArgs e)
         {
             isHovered = true;
@@ -38,6 +40,7 @@ namespace MolecularStructureViewer.Controls
             }
 
             var text = Rectangle.FromLTRB(Padding.Left, 0, Width - Padding.Right, Height);
+            // L’icône se place à gauche. Le texte occupe la place restante.
             if (Icon.Length > 0)
             {
                 const TextFormatFlags iconFormat = TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter;
@@ -50,6 +53,7 @@ namespace MolecularStructureViewer.Controls
 
             TextRenderer.DrawText(e.Graphics, Text, Font, text, ForeColor, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis |
                 (TextAlign == ContentAlignment.MiddleLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter));
+            // Cadre intérieur, visible quand le bouton est atteint au clavier.
             if (Focused && ShowFocusCues)
             {
                 int inside = LogicalToDeviceUnits(3);

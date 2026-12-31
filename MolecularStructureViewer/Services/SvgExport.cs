@@ -3,14 +3,21 @@ using MolecularStructureViewer.Models;
 
 namespace MolecularStructureViewer.Services
 {
+    /// <summary>Enregistre un dessin SVG et, à côté, une notice qui cite son auteur, sa licence et sa provenance.</summary>
     internal static class SvgExport
     {
+        // Première ligne de chaque notice. Elle évite de remplacer un fichier étranger qui porterait le même nom.
         private const string NoticeHeading = "Attribution Wikimedia";
 
+        /// <summary>
+        /// Écrit les deux fichiers ou aucun : si l’enregistrement du dessin échoue, l’ancienne notice est remise en place.
+        /// </summary>
         internal static void Save(string path, string content, WikimediaSource source)
         {
             string svgPath = Path.GetFullPath(path);
             string noticePath = svgPath + ".attribution.txt";
+            // Les fichiers sont d’abord écrits sous un nom provisoire, dans le même dossier : les mettre en place revient
+            // alors à les renommer.
             string temporary = Path.Combine(Path.GetDirectoryName(svgPath)!, $".msv-{Guid.NewGuid():N}");
             string pendingSvg = temporary + ".svg";
             string pendingNotice = temporary + ".txt";
@@ -35,6 +42,7 @@ namespace MolecularStructureViewer.Services
                     $"SVG original : {source.FileUrl}"
                 ], new UTF8Encoding(false));
 
+                // Une notice existe déjà. Vérifier qu’elle vient de ce programme, puis en garder une copie jusqu’à la fin.
                 if (File.Exists(noticePath))
                 {
                     using (var existing = File.OpenText(noticePath))
@@ -56,8 +64,10 @@ namespace MolecularStructureViewer.Services
             }
             catch
             {
+                // Le dessin n’a pas pu être enregistré : annuler aussi la nouvelle notice.
                 if (noticeWritten)
                 {
+                    // Si même cette annulation échoue, la copie de l’ancienne notice est conservée.
                     preserveBackup = true;
                     if (File.Exists(previousNotice))
                     {
@@ -73,6 +83,7 @@ namespace MolecularStructureViewer.Services
             }
             finally
             {
+                // Efface les fichiers provisoires qui restent.
                 File.Delete(pendingSvg);
                 File.Delete(pendingNotice);
                 if (!preserveBackup)

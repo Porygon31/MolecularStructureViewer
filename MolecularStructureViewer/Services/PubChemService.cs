@@ -6,6 +6,11 @@ using MolecularStructureViewer.Models;
 
 namespace MolecularStructureViewer.Services
 {
+    /// <summary>
+    /// Cherche une molécule dans PubChem, une base de données chimique publique. Le programme ne s’en sert pas aujourd’hui :
+    /// cette ancienne recherche est gardée pour la V0.2, décrite dans DEVELOPMENT_PLAN.md.
+    /// </summary>
+    /// <remarks>Un CID est le numéro d’une molécule dans PubChem.</remarks>
     public sealed class PubChemService
     {
         private const string CompoundEndpoint = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound";
@@ -38,6 +43,7 @@ namespace MolecularStructureViewer.Services
             return result?.IdentifierList?.CID ?? [];
         }
 
+        /// <summary>Télécharge l’image PNG d’une molécule.</summary>
         public Task<byte[]> GetStructureImageAsync(int cid, CancellationToken cancellationToken)
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cid);

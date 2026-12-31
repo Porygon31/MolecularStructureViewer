@@ -3,6 +3,10 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Tests
 {
+    /// <summary>
+    /// Vérifie un panneau seul : recherche, erreurs, place des éléments, début d’un déplacement et miniature. Les recherches
+    /// passent par un faux Wikipédia.
+    /// </summary>
     [TestClass]
     public class MoleculeViewerTests
     {

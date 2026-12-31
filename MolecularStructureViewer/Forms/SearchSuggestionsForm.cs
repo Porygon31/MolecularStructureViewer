@@ -5,6 +5,9 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Forms
 {
+    /// <summary>
+    /// Fenêtre ouverte par un panneau quand sa recherche ne trouve rien. Elle propose des titres d’articles proches.
+    /// </summary>
     internal sealed class SearchSuggestionsForm : Form
     {
         private readonly Label messageLabel = new()
@@ -35,6 +38,7 @@ namespace MolecularStructureViewer.Forms
             Visible = false
         };
 
+        /// <summary>Titre choisi, que le panneau lit à la fermeture. null si la fenêtre est fermée sans choix.</summary>
         internal string? SelectedTitle { get; private set; }
 
         internal SearchSuggestionsForm(WikipediaService service, string name, string? failedTitle)
@@ -84,6 +88,7 @@ namespace MolecularStructureViewer.Forms
             Controls.Add(messageLabel);
             Controls.Add(buttons);
             ResumeLayout(performLayout: true);
+            // Entrée équivaut à « Rechercher » et Échap à « Annuler ».
             AcceptButton = searchButton;
             CancelButton = cancelButton;
             cancelButton.Click += (_, _) => Close();
@@ -103,9 +108,11 @@ namespace MolecularStructureViewer.Forms
                 }
             };
             messageLabel.Text = "Recherche de titres proches sur Wikipédia…";
+            // La liste se remplit une fois la fenêtre visible, pour ne pas retarder son ouverture.
             Shown += async (_, _) => await LoadSuggestionsAsync(service, name, failedTitle);
         }
 
+        /// <summary>Remplit la liste. Abandonne après 10 secondes, ou dès que la fenêtre est fermée.</summary>
         private async Task LoadSuggestionsAsync(WikipediaService service, string name, string? failedTitle)
         {
             using var loading = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -145,6 +152,9 @@ namespace MolecularStructureViewer.Forms
             }
         }
 
+        /// <summary>
+        /// Dessine une ligne comme dans l’historique : fond plus clair et trait jaune si elle est choisie.
+        /// </summary>
         private void SuggestionsList_DrawItem(object? sender, DrawItemEventArgs e)
         {
             if (e.Index < 0)

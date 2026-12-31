@@ -5,6 +5,10 @@ using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Tests
 {
+    /// <summary>
+    /// Vérifie la fenêtre principale : disposition, fermeture et déplacement des panneaux, historique, et choix du panneau
+    /// où rouvrir une molécule. Chaque test utilise un historique temporaire et un faux Wikipédia.
+    /// </summary>
     [TestClass]
     public class HistoryRailTests
     {

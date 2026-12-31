@@ -8,10 +8,13 @@ namespace MolecularStructureViewer.Controls
     /// </summary>
     internal sealed class HistoryList : ListBox
     {
+        // Miniatures prêtes à dessiner, dans le même ordre que les lignes. null remplace une miniature illisible.
         private readonly List<Bitmap?> thumbnails = [];
+        // Ligne sous la souris, ou -1.
         private int hoveredIndex = -1;
         private bool canOpen = true;
 
+        /// <summary>Signale la ligne ouverte par l’utilisateur. La fenêtre principale relance alors la recherche.</summary>
         internal event Action<SearchHistoryEntry>? EntryChosen;
 
         internal HistoryList()
@@ -19,7 +22,9 @@ namespace MolecularStructureViewer.Controls
             AccessibleName = "Historique";
             BorderStyle = BorderStyle.None;
             Cursor = Cursors.Hand;
+            // Les lignes sont dessinées par OnDrawItem, et non par Windows.
             DrawMode = DrawMode.OwnerDrawFixed;
+            // Sans ce réglage, OnFormat ne serait pas appelée.
             FormattingEnabled = true;
             IntegralHeight = false;
         }
@@ -39,6 +44,7 @@ namespace MolecularStructureViewer.Controls
             }
         }
 
+        /// <summary>Remplace toutes les lignes. La molécule choisie le reste si elle figure encore dans la liste.</summary>
         internal void Display(IReadOnlyList<SearchHistoryEntry> entries)
         {
             string? chosenTitle = (SelectedItem as SearchHistoryEntry)?.Title;
@@ -82,6 +88,7 @@ namespace MolecularStructureViewer.Controls
 
         protected override void OnHandleCreated(EventArgs e)
         {
+            // La hauteur des lignes suit l’échelle de l’écran et la taille du texte choisie dans Windows.
             ItemHeight = Math.Max(LogicalToDeviceUnits(66),
                 Theme.BodyFont.Height + Theme.SmallFont.Height + LogicalToDeviceUnits(12));
             base.OnHandleCreated(e);
@@ -89,6 +96,7 @@ namespace MolecularStructureViewer.Controls
 
         protected override void OnGotFocus(EventArgs e)
         {
+            // Au clavier, une ligne doit être choisie pour que la touche Entrée ait un effet.
             if (SelectedIndex < 0 && Items.Count > 0)
             {
                 SelectedIndex = 0;
@@ -132,6 +140,7 @@ namespace MolecularStructureViewer.Controls
             }
         }
 
+        /// <summary>Donne la ligne située à cet endroit, ou -1.</summary>
         // IndexFromPoint renvoie la dernière ligne pour un clic dans le vide au-dessous.
         private int LineAt(Point location)
         {
@@ -151,6 +160,7 @@ namespace MolecularStructureViewer.Controls
             Hover(-1);
         }
 
+        /// <summary>Change la ligne survolée et redessine seulement les deux lignes concernées.</summary>
         private void Hover(int index)
         {
             if (index == hoveredIndex)
@@ -179,16 +189,19 @@ namespace MolecularStructureViewer.Controls
             var entry = (SearchHistoryEntry)Items[e.Index];
             var graphics = e.Graphics;
             bool current = Focused && e.Index == SelectedIndex;
+            // Fond, plus clair pour la ligne choisie ou survolée.
             using (var background = new SolidBrush(current || e.Index == hoveredIndex && canOpen ? Theme.Strip : Theme.Rail))
             {
                 graphics.FillRectangle(background, e.Bounds);
             }
+            // Trait jaune à gauche de la ligne choisie.
             if (current)
             {
                 using var marker = new SolidBrush(Theme.Accent);
                 graphics.FillRectangle(marker, e.Bounds.X, e.Bounds.Y, LogicalToDeviceUnits(3), e.Bounds.Height);
             }
 
+            // Miniature, sur une plaque blanche.
             var plate = new Rectangle(e.Bounds.X + LogicalToDeviceUnits(16), e.Bounds.Y + (e.Bounds.Height - LogicalToDeviceUnits(54)) / 2,
                 LogicalToDeviceUnits(72), LogicalToDeviceUnits(54));
             graphics.FillRectangle(Brushes.White, plate);
@@ -198,6 +211,7 @@ namespace MolecularStructureViewer.Controls
                 graphics.DrawImage(thumbnail, Rectangle.Inflate(plate, -LogicalToDeviceUnits(4), -LogicalToDeviceUnits(3)));
             }
 
+            // Titre, puis date en dessous. Un texte trop long se termine par des points de suspension.
             const TextFormatFlags format = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                 TextFormatFlags.VerticalCenter;
             int left = plate.Right + LogicalToDeviceUnits(12);
