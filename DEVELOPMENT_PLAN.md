@@ -238,6 +238,7 @@ Un conteneur SVG simple qui contient un seul PNG intégré peut fournir un derni
 - [x] Partager le service Wikipédia, identifier chaque panneau dans le journal et annuler ses opérations à sa fermeture. Vérifier les suggestions, les exports et la conservation des autres structures.
 - [x] Ajouter le bouton **Historique** : 10 dernières molécules affichées, avec miniature et date, conservées dans `%LOCALAPPDATA%\MolecularStructureViewer\history.json`. Un clic ouvre la molécule dans le premier panneau vide, sinon dans le dernier panneau utilisé.
 - [x] Créer le projet `MolecularStructureViewer.Tests` (MSTest) pour l'historique, les miniatures et le menu, avec des réponses Wikipédia simulées.
+- [x] Refaire l'interface en « Table lumineuse » : fenêtre sombre, structures seules éclairées, historique toujours visible à gauche, outils sous chaque plaque. Remplacer la barre d'outils et le menu Historique par cette colonne.
 - [x] Indiquer pour chaque structure la provenance Wikipédia/Wikimedia, avec accès aux informations de fichier et de licence.
 - [x] Ajouter `ExportToSvg(string filePath)` et un bouton d'export SVG par panneau ou une commande équivalente avec SaveFileDialog. Activer l'export lorsque le panneau affiche un SVG validé.
 - [x] Exporter le SVG original validé en UTF-8 sans conversion raster, en préservant les métadonnées présentes et en fournissant l'attribution requise (par exemple notice jointe lorsque nécessaire). Vérifier son ouverture dans Inkscape.
@@ -247,11 +248,13 @@ Sous Windows, le diazépam et l'aspirine ont été affichés simultanément, pui
 
 Le titre de chaque panneau reprend le nom de la structure affichée. Un échec conserve le titre et l'image précédents.
 
-La commande **＋ Ajouter une molécule** crée un panneau et place le curseur dans son champ de recherche. Les lettres restent attribuées pendant la session, même après fermeture. Seuls les panneaux supplémentaires disposent d'une croix.
+La commande **Ajouter un emplacement** crée un panneau et place le curseur dans son champ de recherche. Les lettres restent attribuées pendant la session, même après fermeture. Seuls les panneaux supplémentaires disposent d'une croix.
 
 Un essai WinForms en direct avec Wikipédia a affiché simultanément `caffeine`, `aspirin` et `diazepam`. Le quatrième panneau a affiché le PNG de `methoxyqualone` et sa fermeture a conservé les trois SVG. Les essais simulés ont couvert le redimensionnement de 640 × 420 à 1 600 × 860, le défilement avec 25 panneaux ouverts, le passage de Z à AA et le retour aux deux panneaux permanents. Ils ont aussi vérifié l'export SVG avec attribution, la fermeture pendant une recherche ou le chargement des suggestions et le statut d'annulation dans le journal.
 
 L'historique a été essayé avec Wikipédia en direct sur dix molécules et une recherche introuvable, qui n'y est pas entrée. Les flèches, Entrée et Échap ont été vérifiées dans le menu. Après une relance avec le même fichier, deux choix dans le menu ont rempli A puis B. Le rendu à 150 % a été contrôlé sur une image simulée, pas sur un écran réglé à cette échelle.
+
+La « Table lumineuse » a été essayée avec Wikipédia en direct sur neuf molécules, une recherche introuvable, puis trois et quatre panneaux. Le choix au clavier dans la colonne, les suggestions, le journal et F1 ont été vérifiés, ainsi que la taille minimale de 920 × 420. La taille du texte à 150 % et les couleurs de contraste élevé ont été simulées, pas essayées avec les réglages de Windows.
 
 Le mode d'emploi s'ouvre depuis **Aide** et avec **F1** depuis chacun des champs de recherche. Les deux panneaux restent visibles à la taille minimale de la fenêtre.
 

@@ -19,23 +19,48 @@ namespace MolecularStructureViewer.Forms
             TrackSearches(rightMoleculeViewer, "Droite");
             comparisonViewport.SizeChanged += (_, _) => ArrangePanels();
             ArrangePanels();
-
-            var historyMenu = (ToolStripDropDownMenu)historyButton.DropDown;
-            historyMenu.ShowImageMargin = false;
-            historyMenu.BackColor = SystemColors.Window;
-            // Sans largeur imposée, WinForms donne au menu celle du titre le plus long et coupe ou décale les lignes.
-            historyMenu.MinimumSize = new Size(LogicalToDeviceUnits(HistoryMenuItem.LogicalWidth + 4), 0);
-            historyMenu.MaximumSize = historyMenu.MinimumSize;
+            historyTitleLabel.Font = Theme.TitleFont;
+            historyTargetLabel.Font = addMoleculeButton.Font = helpButton.Font = Theme.BodyFont;
+            historyList.EntryChosen += Replay;
+            ApplyTheme();
         }
 
         internal MainForm(WikipediaService searchService, SearchHistory history) : this()
         {
             this.searchService = searchService;
             this.history = history;
-            // Un menu encore vide ne s’ouvre qu’à la souris, ni au clavier ni avec un lecteur d’écran.
-            FillHistoryMenu();
+            ShowHistory();
             leftMoleculeViewer.SearchService = searchService;
             rightMoleculeViewer.SearchService = searchService;
+        }
+
+        private void ApplyTheme()
+        {
+            BackColor = comparisonViewport.BackColor = statusPanel.BackColor = Theme.Window;
+            railPanel.BackColor = historyList.BackColor = Theme.Rail;
+            railLine.BackColor = railButtonsLine.BackColor = statusLine.BackColor = Theme.Line;
+            historyTitleLabel.ForeColor = Theme.Text;
+            applicationStatusLabel.ForeColor = sourceStatusLabel.ForeColor = Theme.SoftText;
+            foreach (var button in new[] { addMoleculeButton, helpButton })
+            {
+                Theme.Style(button, isQuiet: true);
+                button.BackColor = Theme.Rail;
+                button.ForeColor = Theme.Text;
+            }
+            UpdateHistoryTarget();
+        }
+
+        protected override void OnSystemColorsChanged(EventArgs e)
+        {
+            base.OnSystemColorsChanged(e);
+            ApplyTheme();
+        }
+
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            // Après minuit, « Aujourd’hui » devient « Hier » sans attendre une nouvelle recherche.
+            historyList.Invalidate();
         }
 
         private void AddMoleculeButton_Click(object? sender, EventArgs e)
@@ -53,6 +78,7 @@ namespace MolecularStructureViewer.Forms
             TrackSearches(viewer);
             comparisonLayout.Controls.Add(viewer);
             ArrangePanels();
+            UpdateHistoryTarget();
             comparisonViewport.ScrollControlIntoView(viewer);
             viewer.FocusSearch();
         }
@@ -62,6 +88,7 @@ namespace MolecularStructureViewer.Forms
             comparisonLayout.Controls.Remove(viewer);
             viewer.Dispose();
             ArrangePanels();
+            UpdateHistoryTarget();
         }
 
         private static string GetPanelLabel(int number)
@@ -81,7 +108,7 @@ namespace MolecularStructureViewer.Forms
         {
             int count = comparisonLayout.Controls.Count;
             // Utiliser la largeur extérieure évite de changer de grille à l’apparition du défilement.
-            int capacity = Math.Max(2, comparisonViewport.Width / LogicalToDeviceUnits(350));
+            int capacity = Math.Max(2, (comparisonViewport.Width - comparisonLayout.Padding.Horizontal) / LogicalToDeviceUnits(300));
             int rows = (count + capacity - 1) / capacity;
             int columns = (count + rows - 1) / rows;
 
@@ -102,7 +129,7 @@ namespace MolecularStructureViewer.Forms
                 }
             }
 
-            int minimumHeight = rows > 1 ? rows * LogicalToDeviceUnits(400) : 0;
+            int minimumHeight = rows > 1 ? rows * LogicalToDeviceUnits(340) : 0;
             comparisonLayout.Height = Math.Max(comparisonViewport.ClientSize.Height, minimumHeight);
             comparisonLayout.ResumeLayout();
         }
@@ -125,7 +152,11 @@ namespace MolecularStructureViewer.Forms
             viewer.AccessibleName = panelName;
             // Chaque panneau conserve l’index de sa recherche en cours, même si la grille change.
             int? pendingIndex = null;
-            viewer.Enter += (_, _) => lastUsedViewer = viewer;
+            viewer.Enter += (_, _) =>
+            {
+                lastUsedViewer = viewer;
+                UpdateHistoryTarget();
+            };
             viewer.SearchStarted += name =>
             {
                 lastUsedViewer = viewer;
@@ -134,6 +165,7 @@ namespace MolecularStructureViewer.Forms
                     ? $"{panelName} · {side}" : panelName;
                 searchLog.Add(new SearchLogEntry(DateTime.Now, panel, name, "En cours…", IsError: false));
                 searchLogForm?.DisplayEntries(searchLog);
+                UpdateHistoryTarget();
             };
             viewer.SearchCompleted += error =>
             {
@@ -143,6 +175,7 @@ namespace MolecularStructureViewer.Forms
                 {
                     applicationStatusLabel.Text = saved ? "Prêt" : "L’historique n’a pas pu être enregistré.";
                 }
+                ShowHistory();
             };
             viewer.Disposed += (_, _) => FinishEntry("Recherche annulée · panneau fermé.", false);
 
@@ -159,41 +192,34 @@ namespace MolecularStructureViewer.Forms
             }
         }
 
-        private void HistoryButton_DropDownOpening(object? sender, EventArgs e) => FillHistoryMenu();
-
-        internal void FillHistoryMenu()
+        private void ShowHistory()
         {
-            // Le clic arrive après la fermeture du menu. Ses lignes ne sont donc libérées qu’à l’ouverture suivante.
-            foreach (var item in historyButton.DropDownItems.Cast<ToolStripItem>().ToArray())
+            if (history is not null)
             {
-                item.Dispose();
+                historyList.Display(history.Entries);
+                historyList.Visible = history.Entries.Count > 0;
             }
+            UpdateHistoryTarget();
+        }
 
-            if (history is not { Entries: { Count: > 0 } entries })
+        // La ligne jaune et le repère du panneau disent toujours où s’ouvrira le prochain clic.
+        private void UpdateHistoryTarget()
+        {
+            bool isEmpty = history is not { Entries.Count: > 0 };
+            var target = isEmpty ? null : FindHistoryTarget();
+            historyTargetLabel.ForeColor = isEmpty ? Theme.SoftText : Theme.AccentText;
+            historyTargetLabel.Text = (isEmpty, target) switch
             {
-                historyButton.DropDownItems.Add(new ToolStripMenuItem("Aucune molécule pour l’instant") { Enabled = false });
-                return;
-            }
-
-            // Le panneau annoncé reste celui du clic, même si une recherche se termine pendant que le menu est ouvert.
-            var target = FindHistoryTarget();
-            string header = target switch
-            {
-                null => "Recherches en cours…",
-                { IsEmpty: true } => $"Ouvrir dans : {target.AccessibleName}",
-                _ => $"Remplacer : {ShortenTitle(target.Title)} ({target.AccessibleName})"
+                (true, _) => "Aucune molécule pour l’instant",
+                (_, null) => "Recherches en cours…",
+                (_, { IsEmpty: true }) => $"Ouvrir dans : {target.AccessibleName}",
+                _ => $"Remplacer : {target.Title}"
             };
-            historyButton.DropDownItems.Add(new ToolStripLabel(header)
+            historyList.AccessibleDescription = historyTargetLabel.Text;
+            historyList.CanOpen = target is not null;
+            foreach (var viewer in comparisonLayout.Controls.OfType<MoleculeViewer>())
             {
-                ForeColor = SystemColors.GrayText,
-                Margin = new Padding(LogicalToDeviceUnits(8), LogicalToDeviceUnits(6), LogicalToDeviceUnits(8), LogicalToDeviceUnits(6))
-            });
-            historyButton.DropDownItems.Add(new ToolStripSeparator());
-            foreach (var entry in entries)
-            {
-                var line = new HistoryMenuItem(entry, DateTime.Now) { Enabled = target is not null };
-                line.Click += (_, _) => Replay(entry.Title, target!);
-                historyButton.DropDownItems.Add(line);
+                viewer.IsHistoryTarget = viewer == target;
             }
         }
 
@@ -205,15 +231,17 @@ namespace MolecularStructureViewer.Forms
                 ?? viewers.FirstOrDefault(viewer => !viewer.IsSearching);
         }
 
-        // Un titre très long élargirait le menu, et « & » y serait lu comme un raccourci clavier.
-        private static string ShortenTitle(string title) =>
-            (title.Length > 20 ? title[..19] + "…" : title).Replace("&", "&&");
-
-        private void Replay(string title, MoleculeViewer viewer)
+        private void Replay(SearchHistoryEntry entry)
         {
-            comparisonViewport.ScrollControlIntoView(viewer);
-            viewer.Search(title);
+            if (FindHistoryTarget() is { } viewer)
+            {
+                comparisonViewport.ScrollControlIntoView(viewer);
+                viewer.Search(entry.Title);
+            }
         }
+
+        private void HelpButton_Click(object? sender, EventArgs e) =>
+            helpMenu.Show(helpButton, Point.Empty, ToolStripDropDownDirection.AboveRight);
 
         private void SearchLogItem_Click(object? sender, EventArgs e)
         {
@@ -241,9 +269,9 @@ namespace MolecularStructureViewer.Forms
 
                 Si la recherche ne donne aucun résultat, choisissez un titre proche dans les suggestions de Wikipédia. Appuyez sur Entrée ou double-cliquez sur le titre pour relancer la recherche.
 
-                Cliquez sur « ＋ Ajouter une molécule » pour comparer davantage de structures. La croix en haut à droite ferme le panneau ajouté. Les deux premiers panneaux sont permanents.
+                Cliquez sur « Ajouter un emplacement », en bas à gauche, pour comparer davantage de structures. La croix en haut à droite ferme le panneau ajouté. Les deux premiers panneaux sont permanents.
 
-                Cliquez sur « Historique » pour réafficher une des 10 dernières molécules. Elle s’ouvre dans le premier panneau vide, sinon dans le dernier panneau utilisé. Le haut du menu indique ce panneau. L’historique est conservé après la fermeture du programme.
+                La colonne de gauche garde les 10 dernières molécules. Un clic en réaffiche une dans le premier panneau vide, sinon dans le dernier panneau utilisé. La ligne jaune indique ce panneau. Au clavier, choisissez une molécule avec les flèches, puis appuyez sur Entrée. L’historique est conservé après la fermeture du programme.
 
                 Les recherches sont indépendantes. En cas d’échec, le panneau conserve sa dernière structure.
 

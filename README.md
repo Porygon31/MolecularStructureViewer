@@ -16,9 +16,11 @@ Avec Visual Studio 2026 et la charge de travail **Développement .NET Desktop**,
 
 ## Comparer et exporter des structures
 
-Les panneaux **Molécule A** et **Molécule B** sont permanents. Cliquez sur **＋ Ajouter une molécule** pour ouvrir un panneau supplémentaire et saisir directement un nom. La grille s’adapte à la largeur de la fenêtre et défile verticalement si nécessaire. Pour fermer un panneau ajouté, cliquez sur sa croix **×** en haut à droite.
+Les panneaux **Molécule A** et **Molécule B** sont permanents. Cliquez sur **Ajouter un emplacement**, en bas à gauche, pour ouvrir un panneau supplémentaire et saisir directement un nom. La grille s’adapte à la largeur de la fenêtre et défile verticalement si nécessaire. Pour fermer un panneau ajouté, cliquez sur sa croix **×** en haut à droite.
 
-Cliquez sur **Historique** pour retrouver les 10 dernières molécules affichées, avec leur miniature et leur date. Un clic relance la recherche sur Wikipédia et nécessite donc une connexion. La molécule s’ouvre dans le premier panneau vide, sinon dans le dernier panneau utilisé. Le haut du menu indique ce panneau avant le clic. Les recherches en échec n’y figurent pas.
+La colonne **Historique**, à gauche, garde les 10 dernières molécules affichées, avec leur miniature et leur date. Un clic, ou les flèches puis **Entrée**, relance la recherche sur Wikipédia et nécessite donc une connexion. La molécule s’ouvre dans le premier panneau vide, sinon dans le dernier panneau utilisé. La ligne jaune en haut de la colonne annonce ce panneau, et un trait jaune le signale s’il contient déjà une structure. Les recherches en échec n’y figurent pas.
+
+Le programme s’affiche toujours en sombre, quel que soit le thème de Windows. Si le contraste élevé est activé, il en reprend les couleurs.
 
 L’historique est conservé après la fermeture du programme dans `%LOCALAPPDATA%\MolecularStructureViewer\history.json`. Pour le vider, fermez le programme et supprimez ce fichier.
 
@@ -34,7 +36,7 @@ Ouvrez **Aide → Mode d’emploi** ou appuyez sur **F1** pour retrouver les rè
 | Format | Comportement |
 | --- | --- |
 | **SVG** | Format prioritaire. L’application peut rechercher un autre original vectoriel si le SVG de l’article encapsule une image. C’est le cas d’`isopropylphenidate`. |
-| **PNG** | En secours, l’application peut afficher un PNG original de l’infobox ou extraire le PNG unique d’un conteneur SVG simple. Le panneau affiche la mention **PNG**, conserve le lien vers la source Wikimedia et désactive **Exporter SVG…**. |
+| **PNG** | En secours, l’application peut afficher un PNG original de l’infobox ou extraire le PNG unique d’un conteneur SVG simple. Le panneau affiche la mention **PNG**, conserve le lien vers la source Wikimedia et masque **Exporter SVG…**. |
 
 L’application cherche d’abord dans l’infobox chimique de l’article, y compris dans ses groupes d’images gauche et droite. Un SVG désigné comme dessin principal peut être affiché même si son nom diffère du titre ou si sa fiche ne contient pas de description. Les illustrations secondaires et les PNG doivent être décrits comme des dessins de structure. Chaque fichier est contrôlé à partir de sa provenance, de son format et de ses conditions de réutilisation.
 
@@ -61,7 +63,8 @@ dotnet test .\MolecularStructureViewer.slnx
 | Rôle | Fichiers |
 | --- | --- |
 | Fenêtre principale et panneaux réutilisables | [MainForm.cs](MolecularStructureViewer/Forms/MainForm.cs), [MoleculeViewer.cs](MolecularStructureViewer/Controls/MoleculeViewer.cs) |
-| Historique des molécules affichées | [SearchHistory.cs](MolecularStructureViewer/Services/SearchHistory.cs), [Thumbnail.cs](MolecularStructureViewer/Services/Thumbnail.cs), [HistoryMenuItem.cs](MolecularStructureViewer/Controls/HistoryMenuItem.cs) |
+| Historique des molécules affichées | [SearchHistory.cs](MolecularStructureViewer/Services/SearchHistory.cs), [Thumbnail.cs](MolecularStructureViewer/Services/Thumbnail.cs), [HistoryList.cs](MolecularStructureViewer/Controls/HistoryList.cs) |
+| Couleurs et polices | [Theme.cs](MolecularStructureViewer/Controls/Theme.cs) |
 | Recherche de l’article et récupération du média Wikimedia | [WikipediaService.cs](MolecularStructureViewer/Services/WikipediaService.cs) |
 | Validation et rendu des illustrations | [SvgValidation.cs](MolecularStructureViewer/Services/SvgValidation.cs), [SvgPreview.cs](MolecularStructureViewer/Services/SvgPreview.cs), [PngPreview.cs](MolecularStructureViewer/Services/PngPreview.cs) |
 | Export du dessin vectoriel et de sa notice | [SvgExport.cs](MolecularStructureViewer/Services/SvgExport.cs) |

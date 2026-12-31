@@ -1,4 +1,5 @@
 using System.Text;
+using MolecularStructureViewer.Controls;
 
 namespace MolecularStructureViewer.Forms
 {
@@ -9,7 +10,9 @@ namespace MolecularStructureViewer.Forms
         private readonly RichTextBox logTextBox = new()
         {
             AccessibleName = "Journal des recherches",
-            BackColor = SystemColors.Window,
+            BackColor = Theme.Rail,
+            BorderStyle = BorderStyle.None,
+            ForeColor = Theme.Text,
             DetectUrls = false,
             Dock = DockStyle.Fill,
             ReadOnly = true
@@ -17,6 +20,8 @@ namespace MolecularStructureViewer.Forms
 
         internal SearchLogForm()
         {
+            SuspendLayout();
+            AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(650, 320);
             MinimumSize = new Size(400, 200);
@@ -24,7 +29,10 @@ namespace MolecularStructureViewer.Forms
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             Text = "Log";
+            Font = Theme.BodyFont;
+            BackColor = Theme.Rail;
             Controls.Add(logTextBox);
+            ResumeLayout(performLayout: true);
         }
 
         internal void DisplayEntries(IReadOnlyList<SearchLogEntry> entries)
@@ -51,11 +59,10 @@ namespace MolecularStructureViewer.Forms
             logTextBox.Text = text.ToString();
             logTextBox.SelectAll();
             logTextBox.SelectionColor = logTextBox.ForeColor;
-            Color errorColor = logTextBox.BackColor.GetBrightness() < 0.5F ? Color.LightCoral : Color.Firebrick;
             foreach (var (start, length) in errors)
             {
                 logTextBox.Select(start, length);
-                logTextBox.SelectionColor = errorColor;
+                logTextBox.SelectionColor = Theme.Error;
             }
 
             logTextBox.Select(logTextBox.TextLength, 0);

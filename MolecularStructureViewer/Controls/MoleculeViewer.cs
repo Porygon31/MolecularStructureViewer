@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing.Drawing2D;
 using System.Net;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -21,6 +22,12 @@ namespace MolecularStructureViewer.Controls
         private SvgPreview? preview;
         private Size renderedArea;
         private bool resizeInProgress;
+        private bool isHistoryTarget;
+        private bool statusIsError;
+        private Rectangle plate;
+        private Rectangle strip;
+        private bool isActive;
+        private readonly FlatButton? closeButton;
 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal WikipediaService? SearchService { get; set; }
@@ -31,6 +38,12 @@ namespace MolecularStructureViewer.Controls
         public MoleculeViewer()
         {
             InitializeComponent();
+            DoubleBuffered = true;
+            ResizeRedraw = true;
+            titleLabel.Font = Theme.TitleFont;
+            searchTextBox.Font = searchButton.Font = exportButton.Font = Theme.BodyFont;
+            sourceLink.Font = statusLabel.Font = previousSearchLabel.Font = Theme.SmallFont;
+            ApplyTheme();
             searchTextBox.TextChanged += (_, _) => suggestionsForm?.Close();
             resizeTimer.Tick += ResizeTimer_Tick;
             structurePictureBox.SizeChanged += (_, _) => ScheduleResize();
@@ -40,23 +53,17 @@ namespace MolecularStructureViewer.Controls
         internal MoleculeViewer(string panelName, Action<MoleculeViewer> closePanel) : this()
         {
             Title = panelName;
-            var closeButton = new Button
+            closeButton = new FlatButton
             {
                 Name = "closeButton",
                 AccessibleName = $"Fermer le panneau {panelName}",
                 Text = "×",
-                Font = titleLabel.Font,
-                ForeColor = SystemColors.GrayText,
-                FlatStyle = FlatStyle.Flat,
-                Dock = DockStyle.Right,
-                Width = headerPanel.Height
+                Font = new Font("Segoe UI", 13F),
+                TabIndex = 9
             };
-            closeButton.FlatAppearance.BorderSize = 0;
-            closeButton.FlatAppearance.MouseOverBackColor = Color.MistyRose;
-            closeButton.MouseEnter += (_, _) => closeButton.ForeColor = Color.Firebrick;
-            closeButton.MouseLeave += (_, _) => closeButton.ForeColor = SystemColors.GrayText;
             closeButton.Click += (_, _) => closePanel(this);
-            headerPanel.Controls.Add(closeButton);
+            Controls.Add(closeButton);
+            ApplyTheme();
         }
 
         internal bool IsSearching => activeSearch is not null;
@@ -64,6 +71,18 @@ namespace MolecularStructureViewer.Controls
         internal bool IsEmpty => displayedMolecule is null && !IsSearching;
 
         internal byte[]? StructureThumbnail { get; private set; }
+
+        // Un panneau vide est déjà nommé par la ligne jaune de l’historique : il n’a pas besoin du repère.
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal bool IsHistoryTarget
+        {
+            get => isHistoryTarget;
+            set
+            {
+                isHistoryTarget = value;
+                targetMarker.Visible = value && displayedMolecule is not null;
+            }
+        }
 
         internal void FocusSearch() => searchTextBox.Focus();
 
@@ -83,6 +102,135 @@ namespace MolecularStructureViewer.Controls
         {
             get => titleLabel.Text;
             set => titleLabel.Text = value;
+        }
+
+        private void ApplyTheme()
+        {
+            BackColor = Theme.Window;
+            titleLabel.ForeColor = displayedMolecule is null ? Theme.SoftText : Theme.Text;
+            targetMarker.BackColor = Theme.Accent;
+            searchField.BackColor = searchTextBox.BackColor = Theme.Window;
+            searchTextBox.ForeColor = Theme.Text;
+            Color strip = displayedMolecule is null ? Theme.Window : Theme.Strip;
+            sourceLink.BackColor = statusLabel.BackColor = previousSearchLabel.BackColor = strip;
+            sourceLink.LinkColor = sourceLink.VisitedLinkColor = previousSearchLabel.ForeColor = Theme.SoftText;
+            sourceLink.ActiveLinkColor = Theme.Text;
+            statusLabel.ForeColor = statusIsError ? Theme.Error : Theme.SoftText;
+            Theme.Style(exportButton);
+            // Le bouton d’un panneau vide devient jaune quand on y travaille.
+            Theme.Style(searchButton, isPrimary: displayedMolecule is null && isActive);
+            if (closeButton is not null)
+            {
+                Theme.Style(closeButton, isQuiet: true);
+            }
+            Invalidate(invalidateChildren: true);
+        }
+
+        protected override void OnSystemColorsChanged(EventArgs e)
+        {
+            base.OnSystemColorsChanged(e);
+            ApplyTheme();
+        }
+
+        protected override void OnEnter(EventArgs e)
+        {
+            base.OnEnter(e);
+            isActive = true;
+            ApplyTheme();
+        }
+
+        protected override void OnLeave(EventArgs e)
+        {
+            base.OnLeave(e);
+            isActive = false;
+            ApplyTheme();
+        }
+
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            bool isEmpty = displayedMolecule is null;
+            // Les plaques remplies se touchent presque. Les contours des panneaux vides restent séparés.
+            var area = Rectangle.Inflate(ClientRectangle, isEmpty ? -LogicalToDeviceUnits(11) : 0, 0);
+            int gap = LogicalToDeviceUnits(8);
+            int titleHeight = titleLabel.PreferredHeight;
+            int closeWidth = closeButton is null ? 0 : LogicalToDeviceUnits(32);
+            // La marge interne du texte décalerait les lettres par rapport à la plaque.
+            int textMargin = LogicalToDeviceUnits(6);
+            titleLabel.SetBounds(area.X - textMargin, 0, area.Width - closeWidth + textMargin, titleHeight);
+            closeButton?.SetBounds(area.Right - closeWidth, (titleHeight - closeWidth) / 2, closeWidth, closeWidth);
+
+            int fieldHeight = Math.Max(LogicalToDeviceUnits(32), searchTextBox.PreferredHeight + LogicalToDeviceUnits(10));
+            int lineHeight = statusLabel.PreferredHeight;
+            Size searchSize = searchButton.GetPreferredSize(Size.Empty);
+            int top = titleHeight + gap;
+            if (isEmpty)
+            {
+                plate = new Rectangle(area.X, top, area.Width, Height - top);
+                int margin = LogicalToDeviceUnits(16);
+                int width = Math.Min(LogicalToDeviceUnits(280), plate.Width - 2 * margin);
+                int x = plate.X + (plate.Width - width) / 2;
+                int y = plate.Y + (plate.Height - 2 * fieldHeight - gap) / 2;
+                searchField.SetBounds(x, y, width, fieldHeight);
+                searchButton.SetBounds(x, searchField.Bottom + gap, width, fieldHeight);
+                int statusHeight = Math.Min(3 * lineHeight, plate.Bottom - searchButton.Bottom - 2 * gap);
+                statusLabel.TextAlign = ContentAlignment.BottomCenter;
+                statusLabel.SetBounds(plate.X + margin, plate.Bottom - gap - statusHeight, plate.Width - 2 * margin, statusHeight);
+            }
+            else
+            {
+                int margin = LogicalToDeviceUnits(12);
+                Size exportSize = exportButton.GetPreferredSize(Size.Empty);
+                int height = 2 * margin + 2 * gap + fieldHeight + exportSize.Height + lineHeight;
+                strip = new Rectangle(area.X, Height - height, area.Width, height);
+                plate = new Rectangle(area.X, top, area.Width, strip.Top - gap - top);
+                int left = strip.X + margin, right = strip.Right - margin;
+                searchField.SetBounds(left, strip.Y + margin, right - left - gap - searchSize.Width, fieldHeight);
+                searchButton.SetBounds(right - searchSize.Width, searchField.Top, searchSize.Width, fieldHeight);
+
+                int exportWidth = exportButton.Visible ? exportSize.Width : 0;
+                exportButton.SetBounds(left, searchField.Bottom + gap, exportSize.Width, exportSize.Height);
+                sourceLink.SetBounds(left + exportWidth + gap, exportButton.Top, right - left - exportWidth - gap, exportSize.Height);
+
+                // L’état passe avant la recherche précédente, raccourcie si la place manque.
+                int statusWidth = Math.Min(statusLabel.PreferredWidth, right - left);
+                statusLabel.TextAlign = ContentAlignment.TopLeft;
+                statusLabel.SetBounds(left, exportButton.Bottom + gap, statusWidth, lineHeight);
+                previousSearchLabel.SetBounds(statusLabel.Right + gap, statusLabel.Top,
+                    Math.Max(0, right - statusLabel.Right - gap), lineHeight);
+            }
+
+            structurePictureBox.Bounds = plate;
+            targetMarker.SetBounds(plate.X, plate.Y, plate.Width, LogicalToDeviceUnits(3));
+            int inside = LogicalToDeviceUnits(8);
+            searchTextBox.SetBounds(inside, (searchField.Height - searchTextBox.PreferredHeight) / 2,
+                searchField.Width - 2 * inside, searchTextBox.PreferredHeight);
+            searchField.Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (displayedMolecule is null)
+            {
+                using var outline = new Pen(Theme.Line) { DashStyle = DashStyle.Dash };
+                e.Graphics.DrawRectangle(outline, plate.X, plate.Y, plate.Width - 1, plate.Height - 1);
+                return;
+            }
+
+            using var background = new SolidBrush(Theme.Strip);
+            using var border = new Pen(Theme.Line);
+            e.Graphics.FillRectangle(background, strip);
+            e.Graphics.DrawRectangle(border, strip.X, strip.Y, strip.Width - 1, strip.Height - 1);
+        }
+
+        private void SearchField_Click(object? sender, EventArgs e) => FocusSearch();
+
+        private void SearchField_Paint(object? sender, PaintEventArgs e)
+        {
+            using var border = new Pen(searchTextBox.Focused ? Theme.Accent : Theme.Outline,
+                searchTextBox.Focused ? LogicalToDeviceUnits(2) : 1) { Alignment = PenAlignment.Inset };
+            e.Graphics.DrawRectangle(border, 0, 0, searchField.Width - 1, searchField.Height - 1);
         }
 
         protected override void Dispose(bool disposing)
@@ -127,7 +275,7 @@ namespace MolecularStructureViewer.Controls
             string name = searchTextBox.Text.Trim();
             if (name.Length == 0)
             {
-                statusLabel.Text = "Saisissez le nom d’une molécule.";
+                SetStatus("Saisissez le nom d’une molécule.");
                 searchTextBox.Focus();
                 return;
             }
@@ -139,14 +287,13 @@ namespace MolecularStructureViewer.Controls
             WikipediaNoResultException? noResult = null;
             try
             {
-                searchButton.Enabled = false;
                 if (lastSearchName is { } previousName)
                 {
                     previousSearchLabel.Text = $"Recherche précédente : {previousName}";
                 }
 
                 lastSearchName = name;
-                SetSearchStatus("Recherche en cours…", name);
+                SetStatus($"Recherche en cours… · « {name} »");
                 SearchStarted?.Invoke(name);
                 var molecule = await service.SearchMoleculeAsync(name, search.Token);
                 if (activeSearch != search)
@@ -175,11 +322,12 @@ namespace MolecularStructureViewer.Controls
                 renderedArea = initialArea;
                 Title = molecule.WikipediaTitle ?? molecule.Name;
                 bool isSvg = newPreview is not null;
-                displayedStructureLabel.Text = $"Structure affichée : {Title}{(isSvg ? "" : " · PNG")}";
-                sourceLink.Enabled = true;
-                exportButton.Enabled = isSvg;
-                statusLabel.Text = !isSvg ? "Export SVG indisponible pour cette image."
-                    : molecule.UsesColor ? "Le SVG d’origine contient des couleurs." : "Structure chargée.";
+                structurePictureBox.Visible = sourceLink.Visible = true;
+                exportButton.Visible = isSvg;
+                // Le repère, masqué sur un panneau vide, apparaît avec la première structure.
+                IsHistoryTarget = isHistoryTarget;
+                SetStatus(!isSvg ? "Image PNG, sans export SVG."
+                    : molecule.UsesColor ? "Le SVG d’origine contient des couleurs." : "Structure chargée.");
                 ScheduleResize();
             }
             catch (Exception exception) when (GetSearchErrorMessage(exception) is { } message)
@@ -191,14 +339,13 @@ namespace MolecularStructureViewer.Controls
 
                 error = message;
                 noResult = exception as WikipediaNoResultException;
-                SetSearchStatus(message, name);
+                SetStatus($"{message} · « {name} »", isError: true);
             }
             finally
             {
                 if (activeSearch == search)
                 {
                     activeSearch = null;
-                    searchButton.Enabled = true;
                 }
             }
 
@@ -235,9 +382,13 @@ namespace MolecularStructureViewer.Controls
             window.Show(FindForm());
         }
 
-        private void SetSearchStatus(string message, string name)
+        private void SetStatus(string message, bool isError = false)
         {
-            statusLabel.Text = $"{message} · « {name} »";
+            statusIsError = isError;
+            statusLabel.Text = message;
+            previousSearchLabel.Visible = displayedMolecule is not null && !isError;
+            ApplyTheme();
+            PerformLayout();
         }
 
         private static string? GetSearchErrorMessage(Exception exception) => exception switch

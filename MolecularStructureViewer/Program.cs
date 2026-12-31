@@ -13,6 +13,7 @@ namespace MolecularStructureViewer
         {
             // Applique la configuration WinForms du projet, notamment celle de la mise à l’échelle DPI.
             ApplicationConfiguration.Initialize();
+            Application.SetColorMode(SystemColorMode.Dark);
 
             // Tous les panneaux partagent le service et son client HTTP.
             using var service = new WikipediaService();

@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text.Json;
+using MolecularStructureViewer.Controls;
 using MolecularStructureViewer.Services;
 
 namespace MolecularStructureViewer.Forms
@@ -19,28 +20,45 @@ namespace MolecularStructureViewer.Forms
             Name = "suggestionsList",
             AccessibleName = "Titres Wikipédia suggérés",
             Dock = DockStyle.Fill,
-            HorizontalScrollbar = true,
             IntegralHeight = false,
             FormattingEnabled = true,
+            BorderStyle = BorderStyle.FixedSingle,
+            DrawMode = DrawMode.OwnerDrawFixed,
             TabIndex = 0
         };
-        private readonly Button searchButton = new() { Text = "Rechercher", AutoSize = true, Enabled = false };
+        private readonly FlatButton searchButton = new()
+        {
+            Text = "Rechercher",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(4, 2, 4, 2),
+            Visible = false
+        };
 
         internal string? SelectedTitle { get; private set; }
 
         internal SearchSuggestionsForm(WikipediaService service, string name, string? failedTitle)
         {
+            SuspendLayout();
             Text = $"Suggestions pour « {name} »";
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
+            AutoScaleDimensions = new SizeF(7F, 17F);
             AutoScaleMode = AutoScaleMode.Font;
             MinimizeBox = false;
             MaximizeBox = false;
             MinimumSize = new Size(360, 240);
-            ClientSize = new Size(440, 220);
+            ClientSize = new Size(440, 264);
             Padding = new Padding(14);
 
-            var cancelButton = new Button { Text = "Annuler", AutoSize = true, TabIndex = 1 };
+            var cancelButton = new FlatButton
+            {
+                Text = "Annuler",
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(4, 2, 4, 2),
+                TabIndex = 1
+            };
             var buttons = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom,
@@ -51,9 +69,21 @@ namespace MolecularStructureViewer.Forms
             };
             buttons.Controls.Add(cancelButton);
             buttons.Controls.Add(searchButton);
+            Font = Theme.BodyFont;
+            BackColor = Theme.Window;
+            ForeColor = Theme.Text;
+            suggestionsList.BackColor = Theme.Rail;
+            suggestionsList.ForeColor = Theme.Text;
+            suggestionsList.ItemHeight = Theme.BodyFont.Height + LogicalToDeviceUnits(12);
+            suggestionsList.DrawItem += SuggestionsList_DrawItem;
+            // Un titre raccourci doit s’allonger quand la fenêtre s’élargit.
+            suggestionsList.Resize += (_, _) => suggestionsList.Invalidate();
+            Theme.Style(cancelButton);
+            Theme.Style(searchButton, isPrimary: true);
             Controls.Add(suggestionsList);
             Controls.Add(messageLabel);
             Controls.Add(buttons);
+            ResumeLayout(performLayout: true);
             AcceptButton = searchButton;
             CancelButton = cancelButton;
             cancelButton.Click += (_, _) => Close();
@@ -98,7 +128,7 @@ namespace MolecularStructureViewer.Forms
                 messageLabel.Text = "Sélectionnez un titre Wikipédia pour relancer la recherche.";
                 suggestionsList.Items.AddRange(suggestions.ToArray());
                 suggestionsList.SelectedIndex = 0;
-                searchButton.Enabled = true;
+                searchButton.Visible = true;
             }
             catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException
                 or IOException or InvalidDataException or JsonException or WikipediaSearchException)
@@ -113,6 +143,27 @@ namespace MolecularStructureViewer.Forms
             {
                 FormClosed -= CancelLoading;
             }
+        }
+
+        private void SuggestionsList_DrawItem(object? sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0)
+            {
+                return;
+            }
+
+            bool isSelected = e.State.HasFlag(DrawItemState.Selected);
+            using var background = new SolidBrush(isSelected ? Theme.Strip : Theme.Rail);
+            e.Graphics.FillRectangle(background, e.Bounds);
+            if (isSelected)
+            {
+                using var marker = new SolidBrush(Theme.Accent);
+                e.Graphics.FillRectangle(marker, e.Bounds.X, e.Bounds.Y, LogicalToDeviceUnits(3), e.Bounds.Height);
+            }
+
+            var text = Rectangle.FromLTRB(e.Bounds.X + LogicalToDeviceUnits(12), e.Bounds.Y, e.Bounds.Right, e.Bounds.Bottom);
+            TextRenderer.DrawText(e.Graphics, suggestionsList.GetItemText(suggestionsList.Items[e.Index]), Theme.BodyFont, text,
+                Theme.Text, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter);
         }
 
         private void ChooseTitle()
